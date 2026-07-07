@@ -1,2 +1,22 @@
+# 規劃文件只留本地（個人想法不上公開 repo）
 /docs
 /project_brief
+
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# node
+node_modules/
+dist/
+
+# claude code (personal)
+.claude/settings.local.json
+
+# macos
+.DS_Store
