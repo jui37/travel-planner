@@ -17,7 +17,7 @@ node_modules/
 dist/
 
 # claude code (personal)
-.claude/settings.local.json
+/.claude
 
 # macos
 .DS_Store
