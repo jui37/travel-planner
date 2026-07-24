@@ -18,6 +18,9 @@ TestSession = sessionmaker(bind=engine)
 
 @pytest.fixture(autouse=True)
 def _fresh_schema() -> Generator[None, None, None]:
+    from app.routers.auth import _failed_logins
+
+    _failed_logins.clear()
     Base.metadata.create_all(engine)
     yield
     Base.metadata.drop_all(engine)
