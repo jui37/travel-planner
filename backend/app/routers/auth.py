@@ -1,12 +1,13 @@
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
+from app.deps import get_current_user
 from app.models import User, UserSession
 from app.schemas import LoginIn, RegisterIn, UserOut
 from app.security import hash_password, verify_password
@@ -54,3 +55,19 @@ def login(data: LoginIn, response: Response, db: Session = Depends(get_db)) -> U
         max_age=int(SESSION_TTL.total_seconds()),
     )
     return user
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: User = Depends(get_current_user)) -> User:
+    return user
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    request: Request, response: Response, db: Session = Depends(get_db)
+) -> None:
+    token = request.cookies.get("session_token")
+    if token and (sess := db.get(UserSession, token)):
+        db.delete(sess)
+        db.commit()
+    response.delete_cookie("session_token")

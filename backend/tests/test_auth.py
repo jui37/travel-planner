@@ -42,3 +42,25 @@ def test_login_wrong_password_returns_401(client):
     )
     assert resp.status_code == 401
     assert "session_token" not in resp.cookies
+
+
+def _login(client, email="amy@example.com", password="supersecret"):
+    _register(client, email, password)
+    client.post("/api/auth/login", json={"email": email, "password": password})
+
+
+def test_me_returns_current_user(client):
+    _login(client)
+    resp = client.get("/api/auth/me")
+    assert resp.status_code == 200
+    assert resp.json()["email"] == "amy@example.com"
+
+
+def test_me_without_login_returns_401(client):
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_logout_invalidates_session(client):
+    _login(client)
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
