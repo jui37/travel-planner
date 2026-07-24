@@ -1,6 +1,6 @@
 import secrets
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from time import monotonic
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -55,7 +55,7 @@ def login(data: LoginIn, response: Response, db: Session = Depends(get_db)) -> U
         UserSession(
             token=token,
             user_id=user.id,
-            expires_at=datetime.now(timezone.utc) + SESSION_TTL,
+            expires_at=datetime.now(UTC) + SESSION_TTL,
         )
     )
     db.commit()

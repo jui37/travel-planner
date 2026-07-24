@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -12,6 +12,6 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     sess = db.get(UserSession, token)
-    if not sess or sess.expires_at < datetime.now(timezone.utc):
+    if not sess or sess.expires_at < datetime.now(UTC):
         raise HTTPException(status_code=401, detail="Session expired")
     return db.get(User, sess.user_id)

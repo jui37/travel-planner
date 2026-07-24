@@ -14,7 +14,7 @@ engine = create_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine)
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db() -> Generator[Session]:
     db = SessionLocal()
     try:
         yield db
