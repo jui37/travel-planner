@@ -1,7 +1,7 @@
 # 規劃文件只留本地（個人想法不上公開 repo）
 /docs
 /project_brief
-/Travel Agent Vault
+/Travel Planner Vault
 
 # secrets
 .env
