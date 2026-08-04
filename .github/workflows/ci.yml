@@ -46,3 +46,35 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  deploy:
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-backend
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Run migrations
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: uv sync && uv run alembic upgrade head
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/552207689420/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deployer@travel-planner-504408.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy travel-planner-api \
+            --source . \
+            --region asia-southeast1 \
+            --quiet
