@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Day, Trip, User, UserSession
+from app.models import Day, Place, Trip, User, UserSession
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
@@ -44,3 +44,20 @@ def get_owned_day(
     if not day:
         raise HTTPException(status_code=404, detail="Day not found")
     return day
+
+
+def get_owned_place(
+    place_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Place:
+    """兩層 join 回 trips——巢狀越深 join 越長，形狀不變。"""
+    place = db.scalar(
+        select(Place)
+        .join(Day, Place.day_id == Day.id)
+        .join(Trip, Day.trip_id == Trip.id)
+        .where(Place.id == place_id, Trip.owner_id == user.id)
+    )
+    if not place:
+        raise HTTPException(status_code=404, detail="Place not found")
+    return place

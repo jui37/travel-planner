@@ -3,7 +3,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.db import Base, get_db
@@ -60,3 +60,16 @@ def other_client(client: TestClient) -> Generator[TestClient]:
     with TestClient(app) as c:
         _register_and_login(c, "other@example.com")
         yield c
+
+
+@pytest.fixture
+def sql_log() -> Generator[list[str]]:
+    """收集期間送到資料庫的每一條 SQL，用來驗查詢次數（例如抓 N+1）。"""
+    statements: list[str] = []
+
+    def _record(conn, cursor, statement, parameters, context, executemany):  # noqa: ANN001
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _record)
+    yield statements
+    event.remove(engine, "before_cursor_execute", _record)

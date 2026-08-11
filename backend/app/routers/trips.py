@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user, get_owned_trip
-from app.models import Day, Trip, User
+from app.models import Day, Place, Trip, User
 from app.schemas import TripDetailOut, TripIn, TripOut, TripPatch
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
@@ -39,7 +39,19 @@ def get_trip(trip: Trip = Depends(get_owned_trip), db: Session = Depends(get_db)
     days = list(
         db.scalars(select(Day).where(Day.trip_id == trip.id).order_by(Day.position))
     )
-    return {**trip.__dict__, "days": days}
+    places_by_day: dict[int, list[Place]] = {d.id: [] for d in days}
+    if days:
+        # 一次撈完所有天的地點再分組——每天各查一次就是 N+1
+        for p in db.scalars(
+            select(Place)
+            .where(Place.day_id.in_(places_by_day))
+            .order_by(Place.day_id, Place.position)
+        ):
+            places_by_day[p.day_id].append(p)
+    return {
+        **trip.__dict__,
+        "days": [{**d.__dict__, "places": places_by_day[d.id]} for d in days],
+    }
 
 
 @router.patch("/{trip_id}", response_model=TripOut)
