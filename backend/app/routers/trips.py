@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user, get_owned_trip
-from app.models import Trip, User
-from app.schemas import TripIn, TripOut, TripPatch
+from app.models import Day, Trip, User
+from app.schemas import TripDetailOut, TripIn, TripOut, TripPatch
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
 
@@ -34,9 +34,12 @@ def create_trip(
     return trip
 
 
-@router.get("/{trip_id}", response_model=TripOut)
-def get_trip(trip: Trip = Depends(get_owned_trip)) -> Trip:
-    return trip
+@router.get("/{trip_id}", response_model=TripDetailOut)
+def get_trip(trip: Trip = Depends(get_owned_trip), db: Session = Depends(get_db)) -> dict:
+    days = list(
+        db.scalars(select(Day).where(Day.trip_id == trip.id).order_by(Day.position))
+    )
+    return {**trip.__dict__, "days": days}
 
 
 @router.patch("/{trip_id}", response_model=TripOut)

@@ -39,3 +39,23 @@ class TripOut(BaseModel):
     title: str
     start_date: date | None
     created_at: datetime
+
+
+class DayIn(BaseModel):
+    note: str | None = None
+
+
+class DayPatch(BaseModel):
+    note: str | None = None
+
+
+class DayOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+    note: str | None
+
+
+class TripDetailOut(TripOut):
+    days: list[DayOut] = []
