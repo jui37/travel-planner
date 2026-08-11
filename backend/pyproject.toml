@@ -29,6 +29,10 @@ target-version = "py313"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 
+[tool.ruff.lint.isort]
+# 目錄 alembic/ 與第三方套件 alembic 同名，isort 會誤判為本專案套件
+known-third-party = ["alembic"]
+
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.params.Depends"]
 
