@@ -39,3 +39,24 @@ def client() -> Generator[TestClient]:
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+def _register_and_login(c: TestClient, email: str) -> None:
+    c.post(
+        "/api/auth/register",
+        json={"email": email, "password": "pw12345678", "display_name": email.split("@")[0]},
+    )
+    c.post("/api/auth/login", json={"email": email, "password": "pw12345678"})
+
+
+@pytest.fixture
+def auth_client(client: TestClient) -> TestClient:
+    _register_and_login(client, "owner@example.com")
+    return client
+
+
+@pytest.fixture
+def other_client(client: TestClient) -> Generator[TestClient]:
+    with TestClient(app) as c:
+        _register_and_login(c, "other@example.com")
+        yield c
