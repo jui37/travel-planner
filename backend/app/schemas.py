@@ -49,12 +49,35 @@ class DayPatch(BaseModel):
     note: str | None = None
 
 
+class PlaceIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    gmaps_url: str | None = None
+    note: str | None = None
+
+
+class PlacePatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    gmaps_url: str | None = None
+    note: str | None = None
+
+
+class PlaceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+    name: str
+    gmaps_url: str | None
+    note: str | None
+
+
 class DayOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     position: int
     note: str | None
+    places: list[PlaceOut] = []
 
 
 class TripDetailOut(TripOut):
