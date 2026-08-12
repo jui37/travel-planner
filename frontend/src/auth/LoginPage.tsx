@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError, api, unwrap } from '../api/client'
-import { queryClient } from '../lib/queryClient'
+import { resetIdentity } from '../lib/queryClient'
 import { AuthLayout } from '../ui/AuthLayout'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
@@ -16,7 +16,8 @@ export function LoginPage() {
   const login = useMutation({
     mutationFn: () => unwrap<User>(api.POST('/api/auth/login', { body: { email, password } })),
     onSuccess: (user) => {
-      queryClient.setQueryData(['me'], user)
+      // 換人登入＝快取邊界，前一個帳號的資料必須清掉
+      resetIdentity(user)
       void navigate('/trips', { replace: true })
     },
   })

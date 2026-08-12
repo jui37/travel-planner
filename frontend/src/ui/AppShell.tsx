@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Link, Outlet } from 'react-router'
 import { api, unwrap } from '../api/client'
 import { useMe } from '../auth/useMe'
-import { queryClient } from '../lib/queryClient'
+import { resetIdentity } from '../lib/queryClient'
 import { Button } from './Button'
 
 export function AppShell() {
@@ -12,10 +12,7 @@ export function AppShell() {
     mutationFn: () => unwrap<void>(api.POST('/api/auth/logout')),
     // 用 onSettled 而非 onSuccess：就算登出請求失敗（例如 session 早就過期而回 401），
     // 本地也必須清乾淨，不能讓使用者停在一個看似登入的畫面。
-    onSettled: () => {
-      queryClient.clear()
-      queryClient.setQueryData(['me'], null)
-    },
+    onSettled: () => resetIdentity(null),
   })
 
   return (
