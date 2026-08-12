@@ -45,10 +45,36 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
 
+  # 契約漂移檢查同時需要 Python 與 Node，塞不進上面任一個 job。
+  # 不連資料庫，因此不需要 postgres service（app.openapi() 不碰 DB）。
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 重新產生 openapi.json
+        working-directory: backend
+        run: uv sync && uv run python -m scripts.dump_openapi
+
+      - name: 重新產生 TypeScript 型別
+        working-directory: frontend
+        run: npm ci && npm run codegen
+
+      - name: 契約是否漂移
+        run: git diff --exit-code -- backend/openapi.json frontend/src/api/schema.d.ts
+
   deploy:
-    needs: [backend, frontend]
+    needs: [backend, frontend, contract]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: deploy-backend

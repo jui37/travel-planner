@@ -7,19 +7,36 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "codegen": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
+    "test": "TZ=America/Los_Angeles vitest run"
+  },
+  "comments": {
+    "overrides": "openapi-typescript 7.13.0 的 peer 只寫到 typescript ^5.x，但本專案用 TS 6。實測 codegen 在 TS 6 下正常產出，故只對這一個套件放寬，不用 .npmrc 全域關掉 peer 檢查。等它上游支援 TS 6 就移除。"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-query": "^5.101.4",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "react-router": "^8.3.0",
+    "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
+    "openapi-typescript": "^7.13.0",
     "oxlint": "^1.71.0",
     "typescript": "~6.0.2",
-    "vite": "^8.1.1"
+    "vite": "^8.1.1",
+    "vitest": "^4.1.10"
   }
 }
