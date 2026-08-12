@@ -1,24 +1,36 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user, get_owned_trip
 from app.models import Day, Place, Trip, User
-from app.schemas import TripDetailOut, TripIn, TripOut, TripPatch
+from app.schemas import TripDetailOut, TripIn, TripListItemOut, TripOut, TripPatch
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
 
 
-@router.get("", response_model=list[TripOut])
+@router.get("", response_model=list[TripListItemOut])
 def list_trips(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
-) -> list[Trip]:
-    return list(
-        db.scalars(
-            select(Trip).where(Trip.owner_id == user.id).order_by(Trip.created_at.desc())
-        )
+) -> list[dict]:
+    # 相關子查詢：跟外層的 trips 綁在同一條 SELECT，不會每筆再打一次
+    day_count = (
+        select(func.count(Day.id)).where(Day.trip_id == Trip.id).correlate(Trip).scalar_subquery()
     )
+    place_count = (
+        select(func.count(Place.id))
+        .join(Day, Place.day_id == Day.id)
+        .where(Day.trip_id == Trip.id)
+        .correlate(Trip)
+        .scalar_subquery()
+    )
+    rows = db.execute(
+        select(Trip, day_count.label("day_count"), place_count.label("place_count"))
+        .where(Trip.owner_id == user.id)
+        .order_by(Trip.created_at.desc())
+    ).all()
+    return [{**trip.__dict__, "day_count": dc, "place_count": pc} for trip, dc, pc in rows]
 
 
 @router.post("", status_code=201, response_model=TripOut)
