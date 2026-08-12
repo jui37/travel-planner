@@ -4,7 +4,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.routers import auth, days, places, trips
 
-app = FastAPI(title="Travel Planner API")
+
+def _docs_kwargs(enabled: bool) -> dict[str, str | None]:
+    """關閉時把三個文件端點都設成 None；開啟時交還 FastAPI 預設值。"""
+    if enabled:
+        return {}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
+app = FastAPI(title="Travel Planner API", **_docs_kwargs(settings.docs_enabled))
 
 app.add_middleware(
     CORSMiddleware,
