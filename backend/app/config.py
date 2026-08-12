@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://app:app@localhost:5432/travel"
     cookie_secure: bool = False
     cors_origins: str = "http://localhost:5173"
+    docs_enabled: bool = True
 
     @property
     def cors_origin_list(self) -> list[str]:

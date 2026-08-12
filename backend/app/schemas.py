@@ -41,6 +41,14 @@ class TripOut(BaseModel):
     created_at: datetime
 
 
+class TripListItemOut(TripOut):
+    """列表頁專用。不把這兩個欄位加進 TripOut——它同時被 create/patch 與
+    TripDetailOut 沿用，加了那些端點就會回傳假的 0。"""
+
+    day_count: int
+    place_count: int
+
+
 class DayIn(BaseModel):
     note: str | None = None
 
