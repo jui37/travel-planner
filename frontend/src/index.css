@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* M6 視覺方向 A · 編輯式：紙感底色、細線分隔、大留白、單一暖色。
+   對比度已實測（對 paper 底）：ink 15.4:1、ink-soft 4.57:1、accent 4.79:1 皆過 4.5:1；
+   ink-faint 只有 2.4:1，僅限裝飾（序號、圖示），不可用於需要閱讀的文字。 */
+@theme {
+  --color-paper: #faf8f4;
+  --color-ink: #1c1917;
+  --color-ink-soft: #78716c;
+  --color-ink-faint: #a8a29e;
+  --color-accent: #b45309;
+  --color-rule: #e7e2d9;
+  --color-surface: #ffffff;
+
+  /* 襯線只對拉丁字生效；中文往後落到 PingFang / Noto Sans，不載任何 web font。
+     理由：好看的中文襯線字型檔動輒數百 KB，為了標題載入不划算；
+     系統內建的中文明體在螢幕上閱讀性又差。中文的編輯感改用字級與留白營造。 */
+  --font-display: ui-serif, "Iowan Old Style", Georgia, Cambria, "PingFang TC",
+    "Noto Sans TC", serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang TC",
+    "Noto Sans TC", sans-serif;
+}
+
+html {
+  background-color: var(--color-paper);
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
