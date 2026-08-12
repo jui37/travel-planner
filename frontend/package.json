@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "codegen": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts"
+    "codegen": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
+    "test": "TZ=America/Los_Angeles vitest run"
   },
   "comments": {
     "overrides": "openapi-typescript 7.13.0 的 peer 只寫到 typescript ^5.x，但本專案用 TS 6。實測 codegen 在 TS 6 下正常產出，故只對這一個套件放寬，不用 .npmrc 全域關掉 peer 檢查。等它上游支援 TS 6 就移除。"
@@ -33,6 +34,7 @@
     "openapi-typescript": "^7.13.0",
     "oxlint": "^1.71.0",
     "typescript": "~6.0.2",
-    "vite": "^8.1.1"
+    "vite": "^8.1.1",
+    "vitest": "^4.1.10"
   }
 }
