@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { LoginPage } from './auth/LoginPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { RegisterPage } from './auth/RegisterPage'
+import { TripDetailPage } from './trips/TripDetailPage'
 import { TripListPage } from './trips/TripListPage'
 import { AppShell } from './ui/AppShell'
 
@@ -13,6 +14,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route path="/trips" element={<TripListPage />} />
+          <Route path="/trips/:tripId" element={<TripDetailPage />} />
         </Route>
       </Route>
       <Route path="/" element={<Navigate to="/trips" replace />} />
