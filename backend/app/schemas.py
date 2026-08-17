@@ -1,6 +1,26 @@
 from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+
+
+def _safe_url(value: str | None) -> str | None:
+    """只允許 http/https。
+
+    沒有這道關卡，`javascript:alert(1)` 存得進資料庫，前端一寫出
+    `<a href={place.gmaps_url}>` 就是儲存型 XSS——而且是存起來的，
+    每個看到這個行程的人都會中。在寫入端擋住比在每個渲染點記得跳脫可靠。
+
+    回傳原字串而非 HttpUrl 物件：HttpUrl 會正規化（補上結尾斜線等），
+    使用者貼進來的 Google Maps 連結應該原封不動存回去。
+    """
+    if value is None or value == "":
+        return None
+    HttpUrl(value)  # 格式不合會丟 ValidationError → FastAPI 回 422
+    return value
+
+
+SafeUrl = Annotated[str | None, AfterValidator(_safe_url)]
 
 
 class RegisterIn(BaseModel):
@@ -59,13 +79,13 @@ class DayPatch(BaseModel):
 
 class PlaceIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    gmaps_url: str | None = None
+    gmaps_url: SafeUrl = None
     note: str | None = None
 
 
 class PlacePatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    gmaps_url: str | None = None
+    gmaps_url: SafeUrl = None
     note: str | None = None
 
 
