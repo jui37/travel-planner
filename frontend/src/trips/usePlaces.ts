@@ -4,9 +4,13 @@ import { queryClient } from '../lib/queryClient'
 
 type PlaceBody = { name: string; gmaps_url: string | null; note: string | null }
 
-// 與 useDays.ts 同名的區域函式，刻意不共用——兩個檔案各自讀得懂比省三行重要
+// 與 useDays.ts 同名的區域函式，刻意不共用——兩個檔案各自讀得懂比省幾行重要
 function invalidateTrip(tripId: number) {
-  return () => queryClient.invalidateQueries({ queryKey: ['trip', tripId] })
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['trip', tripId] })
+    // 列表頁的 place_count 也會被地點異動改變
+    void queryClient.invalidateQueries({ queryKey: ['trips'] })
+  }
 }
 
 export function useCreatePlace(tripId: number) {

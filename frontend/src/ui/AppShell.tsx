@@ -4,6 +4,7 @@ import { api, unwrap } from '../api/client'
 import { useMe } from '../auth/useMe'
 import { resetIdentity } from '../lib/queryClient'
 import { Button } from './Button'
+import { SaveErrorBanner } from './SaveErrorBanner'
 
 export function AppShell() {
   const { data: me } = useMe()
@@ -33,6 +34,7 @@ export function AppShell() {
           </Button>
         </div>
       </header>
+      <SaveErrorBanner />
       <Outlet />
     </div>
   )

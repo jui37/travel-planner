@@ -12,7 +12,12 @@ import { queryClient } from '../lib/queryClient'
  * M7 做拖拉排序時才會針對那一個動作破例做樂觀更新，且要有回滾。
  */
 function invalidateTrip(tripId: number) {
-  return () => queryClient.invalidateQueries({ queryKey: ['trip', tripId] })
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['trip', tripId] })
+    // 列表頁顯示 day_count / place_count，天與地點的異動會改變那兩個數字。
+    // 少了這行，從編輯頁按上一頁回列表會看到過期的統計（staleTime 30 秒內不重抓）。
+    void queryClient.invalidateQueries({ queryKey: ['trips'] })
+  }
 }
 
 export function useCreateDay(tripId: number) {

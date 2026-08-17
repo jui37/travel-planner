@@ -11,16 +11,19 @@ import { useTrip, useUpdateTrip } from './useTrip'
 export function TripDetailPage() {
   const { tripId: tripIdParam } = useParams()
   const tripId = Number(tripIdParam)
-  const { data: trip, isPending, error } = useTrip(tripId)
+  const validId = Number.isInteger(tripId) && tripId > 0
+  // 網址是 /trips/abc 的話別浪費一次請求——後端會回 422，訊息還會變成「讀取失敗」
+  const { data: trip, isPending, error } = useTrip(validId ? tripId : Number.NaN, validId)
   const updateTrip = useUpdateTrip(tripId)
   const createDay = useCreateDay(tripId)
   const [editing, setEditing] = useState(false)
 
-  if (isPending) return <PageSpinner />
-
-  if (error) {
+  // 只有「手上完全沒有資料」時才整頁換成錯誤畫面。
+  // 背景重抓失敗也會設定 error，那時把已經看得到的行程整個丟掉太粗暴。
+  if (!trip) {
+    if (isPending) return <PageSpinner />
     // 404 包含「別人的行程」——M5 拍板過不可與「不存在」區分
-    const notFound = error instanceof ApiError && error.status === 404
+    const notFound = !validId || (error instanceof ApiError && error.status === 404)
     return (
       <div>
         <p className="mb-6 text-ink-soft">{notFound ? '找不到這個行程' : '讀取失敗'}</p>
@@ -39,9 +42,12 @@ export function TripDetailPage() {
             onSubmit={(e) => {
               e.preventDefault()
               const form = new FormData(e.currentTarget)
+              // required 只擋空字串，全空白會通過；後端 min_length=1 也擋不住
+              const title = String(form.get('title')).trim()
+              if (!title) return
               updateTrip.mutate(
                 {
-                  title: String(form.get('title')),
+                  title,
                   start_date: String(form.get('start_date')) || null,
                 },
                 { onSuccess: () => setEditing(false) },
@@ -91,8 +97,8 @@ export function TripDetailPage() {
 
       {trip.days.length === 0 && <p className="mb-8 text-ink-soft">還沒有安排任何一天。</p>}
 
-      {trip.days.map((day) => (
-        <DayCard key={day.id} trip={trip} day={day}>
+      {trip.days.map((day, index) => (
+        <DayCard key={day.id} trip={trip} day={day} dayNumber={index + 1}>
           <PlaceList tripId={trip.id} day={day} />
         </DayCard>
       ))}

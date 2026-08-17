@@ -6,9 +6,10 @@ export type TripDetail = Schemas['TripDetailOut']
 export type Day = Schemas['DayOut']
 export type Place = Schemas['PlaceOut']
 
-export function useTrip(tripId: number) {
+export function useTrip(tripId: number, enabled = true) {
   return useQuery<TripDetail>({
     queryKey: ['trip', tripId],
+    enabled,
     queryFn: () =>
       unwrap(api.GET('/api/trips/{trip_id}', { params: { path: { trip_id: tripId } } })),
   })
