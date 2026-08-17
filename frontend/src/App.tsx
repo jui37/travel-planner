@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { LoginPage } from './auth/LoginPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { RegisterPage } from './auth/RegisterPage'
+import { TripListPage } from './trips/TripListPage'
 import { AppShell } from './ui/AppShell'
 
 export default function App() {
@@ -11,7 +12,7 @@ export default function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
-          <Route path="/trips" element={<p className="text-ink-soft">行程列表（PR 4）</p>} />
+          <Route path="/trips" element={<TripListPage />} />
         </Route>
       </Route>
       <Route path="/" element={<Navigate to="/trips" replace />} />
