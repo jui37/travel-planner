@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import get_owned_day, get_owned_trip
 from app.models import Day, Trip
+from app.ordering import renumber
 from app.schemas import DayIn, DayOut, DayPatch
 
 router = APIRouter(tags=["days"])
@@ -39,5 +40,8 @@ def update_day(
 
 @router.delete("/api/days/{day_id}", status_code=204)
 def delete_day(day: Day = Depends(get_owned_day), db: Session = Depends(get_db)) -> None:
+    trip_id = day.trip_id
     db.delete(day)
+    db.flush()  # 讓後續查詢看不到這一列
+    renumber(db, Day, Day.trip_id, trip_id)
     db.commit()

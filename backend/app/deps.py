@@ -30,17 +30,25 @@ def get_owned_trip(
     return trip
 
 
+def owned_day_or_none(db: Session, user: User, day_id: int) -> Day | None:
+    """days 表上沒有 owner_id，擁有權在父層——join 回 trips 一次查完。
+
+    抽成純函式（而非只有 dependency）是因為 move 的目標天 id 來自 request body，
+    不在路徑上，沒辦法用 Depends 取得。
+    """
+    return db.scalar(
+        select(Day)
+        .join(Trip, Day.trip_id == Trip.id)
+        .where(Day.id == day_id, Trip.owner_id == user.id)
+    )
+
+
 def get_owned_day(
     day_id: int,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Day:
-    """days 表上沒有 owner_id，擁有權在父層——join 回 trips 一次查完。"""
-    day = db.scalar(
-        select(Day)
-        .join(Trip, Day.trip_id == Trip.id)
-        .where(Day.id == day_id, Trip.owner_id == user.id)
-    )
+    day = owned_day_or_none(db, user, day_id)
     if not day:
         raise HTTPException(status_code=404, detail="Day not found")
     return day

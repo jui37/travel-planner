@@ -89,6 +89,17 @@ class PlacePatch(BaseModel):
     note: str | None = None
 
 
+class PlaceMove(BaseModel):
+    """把一個地點搬到某天的某個位置。
+
+    position 刻意不在此限制範圍——超界由 handler 夾住而非回 422，
+    因為拖拉時前端資料可能稍微過期，但使用者意圖明確（見 spec §4.2）。
+    """
+
+    day_id: int
+    position: int
+
+
 class PlaceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
