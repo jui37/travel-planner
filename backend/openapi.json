@@ -142,6 +142,25 @@
         "title": "PlaceIn",
         "type": "object"
       },
+      "PlaceMove": {
+        "description": "把一個地點搬到某天的某個位置。\n\nposition 刻意不在此限制範圍——超界由 handler 夾住而非回 422，\n因為拖拉時前端資料可能稍微過期，但使用者意圖明確（見 spec §4.2）。",
+        "properties": {
+          "day_id": {
+            "title": "Day Id",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day_id",
+          "position"
+        ],
+        "title": "PlaceMove",
+        "type": "object"
+      },
       "PlaceOut": {
         "properties": {
           "gmaps_url": {
@@ -874,6 +893,52 @@
           }
         },
         "summary": "Update Place",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/places/{place_id}/move": {
+      "patch": {
+        "description": "把地點搬到某天的第 position 個位置（1-based）。同天即為重排。\n\n送的是「使用者做了什麼」而不是「狀態現在是什麼」——所以前端資料過期時\n不會靜靜覆蓋掉別的變更（見 spec §2）。",
+        "operationId": "move_place_api_places__place_id__move_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "place_id",
+            "required": true,
+            "schema": {
+              "title": "Place Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Place",
         "tags": [
           "places"
         ]

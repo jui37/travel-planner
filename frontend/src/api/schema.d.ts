@@ -142,6 +142,29 @@ export interface paths {
         patch: operations["update_place_api_places__place_id__patch"];
         trace?: never;
     };
+    "/api/places/{place_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move Place
+         * @description 把地點搬到某天的第 position 個位置（1-based）。同天即為重排。
+         *
+         *     送的是「使用者做了什麼」而不是「狀態現在是什麼」——所以前端資料過期時
+         *     不會靜靜覆蓋掉別的變更（見 spec §2）。
+         */
+        patch: operations["move_place_api_places__place_id__move_patch"];
+        trace?: never;
+    };
     "/api/trips": {
         parameters: {
             query?: never;
@@ -247,6 +270,19 @@ export interface components {
             name: string;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * PlaceMove
+         * @description 把一個地點搬到某天的某個位置。
+         *
+         *     position 刻意不在此限制範圍——超界由 handler 夾住而非回 422，
+         *     因為拖拉時前端資料可能稍微過期，但使用者意圖明確（見 spec §4.2）。
+         */
+        PlaceMove: {
+            /** Day Id */
+            day_id: number;
+            /** Position */
+            position: number;
         };
         /** PlaceOut */
         PlaceOut: {
@@ -662,6 +698,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PlaceOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_place_api_places__place_id__move_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
