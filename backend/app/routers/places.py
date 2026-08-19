@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import get_owned_day, get_owned_place
 from app.models import Day, Place
+from app.ordering import renumber
 from app.schemas import PlaceIn, PlaceOut, PlacePatch
 
 router = APIRouter(tags=["places"])
@@ -47,5 +48,8 @@ def update_place(
 def delete_place(
     place: Place = Depends(get_owned_place), db: Session = Depends(get_db)
 ) -> None:
+    day_id = place.day_id
     db.delete(place)
+    db.flush()
+    renumber(db, Place, Place.day_id, day_id)
     db.commit()
