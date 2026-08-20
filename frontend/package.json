@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "codegen": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
-    "test": "TZ=America/Los_Angeles vitest run"
+    "test": "TZ=America/Los_Angeles vitest run",
+    "e2e": "playwright test"
   },
   "comments": {
     "overrides": "openapi-typescript 7.13.0 的 peer 只寫到 typescript ^5.x，但本專案用 TS 6。實測 codegen 在 TS 6 下正常產出，故只對這一個套件放寬，不用 .npmrc 全域關掉 peer 檢查。等它上游支援 TS 6 就移除。"
@@ -32,6 +33,7 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

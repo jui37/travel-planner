@@ -1,0 +1,35 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const BASE_URL = 'http://localhost:4173'
+
+export default defineConfig({
+  testDir: './e2e',
+  // 共用一個資料庫，平行跑會互相干擾；資料靠隨機 email 隔離，
+  // 但仍限制單一 worker 讓失敗訊息好讀
+  workers: 1,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: BASE_URL,
+    // 失敗時留下 trace，CI 紅掉可以下載回來一步一步看
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // 一個指令把整個棧帶起來：本機與 CI 共用同一份設定
+  webServer: [
+    {
+      command: 'uv run uvicorn app.main:app --port 8000',
+      cwd: '../backend',
+      url: 'http://localhost:8000/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      command: 'npm run build && npm run preview -- --port 4173',
+      url: BASE_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
+})
