@@ -1,6 +1,17 @@
 import { expect, test } from '@playwright/test'
 import { createTrip, namesInDay, pressDragKey, signUp } from './helpers'
 
+/**
+ * 這些測試守的是「拖拉會不會真的落庫」，**不是** applyMove 的正確性。
+ *
+ * 原因：下面用的 expect.poll 會重試到超時。樂觀更新即使算錯位置，
+ * onSettled 重抓之後伺服器的正確順序會落地，poll 就成功了。
+ * 實測把 applyMove 改成 off-by-one，這三條全部照樣通過。
+ *
+ * applyMove 的正確性由 src/trips/applyMove.test.ts 守（同一個 off-by-one 會讓它紅兩支）。
+ * 兩層各守各的，不要假設 E2E 涵蓋得到樂觀更新。
+ */
+
 test.beforeEach(async ({ page }) => {
   await signUp(page)
 })
