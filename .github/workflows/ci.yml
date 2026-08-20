@@ -73,8 +73,51 @@ jobs:
       - name: 契約是否漂移
         run: git diff --exit-code -- backend/openapi.json frontend/src/api/schema.d.ts
 
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: travel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 建立資料表
+        working-directory: backend
+        run: uv sync && uv run alembic upgrade head
+
+      - name: 安裝前端依賴與瀏覽器
+        working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+
+      # playwright.config.ts 的 webServer 會自己起後端與前端，本機與 CI 共用同一份設定
+      - name: 跑 E2E
+        working-directory: frontend
+        run: npm run e2e
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
   deploy:
-    needs: [backend, frontend, contract]
+    needs: [backend, frontend, contract, e2e]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: deploy-backend
