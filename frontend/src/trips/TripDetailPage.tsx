@@ -1,3 +1,13 @@
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -6,6 +16,7 @@ import { PageSpinner } from '../ui/Spinner'
 import { DayCard } from './DayCard'
 import { PlaceList } from './PlaceList'
 import { useCreateDay } from './useDays'
+import { useMovePlace } from './usePlaces'
 import { useTrip, useUpdateTrip } from './useTrip'
 
 export function TripDetailPage() {
@@ -16,7 +27,38 @@ export function TripDetailPage() {
   const { data: trip, isPending, error } = useTrip(validId ? tripId : Number.NaN, validId)
   const updateTrip = useUpdateTrip(tripId)
   const createDay = useCreateDay(tripId)
+  const movePlace = useMovePlace(tripId)
   const [editing, setEditing] = useState(false)
+
+  const sensors = useSensors(
+    // 移動 5px 才算拖拉，否則點擊握把會被誤判成拖曳
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // 鍵盤支援：Tab 到握把 → Space 拿起 → 方向鍵移動 → Space 放下。
+    // 拖拉介面對純鍵盤使用者本來完全不可用，這裡幾乎是免費補上的
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || !trip) return
+
+    const sourceDayId = active.data.current?.dayId as number | undefined
+    const overData = over.data.current
+    if (sourceDayId === undefined || !overData) return
+
+    const targetDayId = overData.dayId as number
+    const targetDay = trip.days.find((day) => day.id === targetDayId)
+    if (!targetDay) return
+
+    // 拖到空白容器本身 → 放最後面；拖到某一列上 → 取代那一列的位置
+    const position =
+      overData.type === 'day'
+        ? targetDay.places.length + 1
+        : targetDay.places.findIndex((p) => p.id === over.id) + 1
+
+    if (sourceDayId === targetDayId && active.id === over.id) return
+    movePlace.mutate({ placeId: Number(active.id), dayId: targetDayId, position })
+  }
 
   // 只有「手上完全沒有資料」時才整頁換成錯誤畫面。
   // 背景重抓失敗也會設定 error，那時把已經看得到的行程整個丟掉太粗暴。
@@ -97,20 +139,22 @@ export function TripDetailPage() {
 
       {trip.days.length === 0 && <p className="mb-8 text-ink-soft">還沒有安排任何一天。</p>}
 
-      {trip.days.map((day, index) => (
-        <DayCard key={day.id} trip={trip} day={day} dayNumber={index + 1}>
-          <PlaceList tripId={trip.id} day={day} />
-        </DayCard>
-      ))}
+      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
+        {trip.days.map((day, index) => (
+          <DayCard key={day.id} trip={trip} day={day} dayNumber={index + 1}>
+            <PlaceList tripId={trip.id} day={day} />
+          </DayCard>
+        ))}
 
-      <Button
-        variant="ghost"
-        className="border border-rule px-4"
-        disabled={createDay.isPending}
-        onClick={() => createDay.mutate({ note: null })}
-      >
-        ＋ 新增一天
-      </Button>
+        <Button
+          variant="ghost"
+          className="border border-rule px-4"
+          disabled={createDay.isPending}
+          onClick={() => createDay.mutate({ note: null })}
+        >
+          ＋ 新增一天
+        </Button>
+      </DndContext>
 
       <p className="mt-14 border-t border-rule pt-6 text-sm">
         <Link to="/trips" className="text-ink-soft hover:text-ink">
