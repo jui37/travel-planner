@@ -160,6 +160,15 @@ export function TripDetailPage() {
       </DndContext>
 
       <p className="mt-14 border-t border-rule pt-6 text-sm">
+        <Link
+          to={`/trips/${trip.id}/expenses`}
+          className="text-accent underline underline-offset-4"
+        >
+          記帳分帳 →
+        </Link>
+      </p>
+
+      <p className="mt-4 text-sm">
         <Link to="/trips" className="text-ink-soft hover:text-ink">
           ← 回到行程列表
         </Link>
