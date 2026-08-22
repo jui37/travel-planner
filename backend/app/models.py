@@ -108,9 +108,12 @@ class Expense(Base):
     # v1 固定 TWD、介面不開放選擇。混幣別會讓結算把數字直接相加、
     # 算出無意義的結果而且不報錯——能選但會算錯，比不能選更糟。
     currency: Mapped[str] = mapped_column(String(3), default="TWD")
-    # RESTRICT：付過錢的成員不能刪，否則「這筆誰付的」永遠答不出來。
+    # CASCADE 而非 RESTRICT——不是因為不想保護，是因為資料庫做不到：
+    # 刪 trip 會 CASCADE 到 trip_members，那個刪除會觸發這裡的 RESTRICT 而卡死。
+    # 「有記錄的成員不能刪」的守門因此移到應用層（routers/expenses.py 的
+    # delete_member 明確查詢後回 409），這是唯一能同時滿足兩種刪除路徑的做法。
     paid_by: Mapped[int] = mapped_column(
-        ForeignKey("trip_members.id", ondelete="RESTRICT")
+        ForeignKey("trip_members.id", ondelete="CASCADE")
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -127,7 +130,8 @@ class ExpenseSplit(Base):
     expense_id: Mapped[int] = mapped_column(
         ForeignKey("expenses.id", ondelete="CASCADE"), primary_key=True
     )
+    # 同 paid_by：守門在應用層，理由見 Expense.paid_by 的註解
     member_id: Mapped[int] = mapped_column(
-        ForeignKey("trip_members.id", ondelete="RESTRICT"), primary_key=True
+        ForeignKey("trip_members.id", ondelete="CASCADE"), primary_key=True
     )
     amount_cents: Mapped[int] = mapped_column(Integer)

@@ -1,8 +1,8 @@
 """create expense tables
 
-Revision ID: 6d57ae37b22d
+Revision ID: 6ab18debfc70
 Revises: 0810512f2c9d
-Create Date: 2026-08-22 19:25:28.398874
+Create Date: 2026-08-22 19:35:26.434566
 
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '6d57ae37b22d'
+revision: str = '6ab18debfc70'
 down_revision: str | Sequence[str] | None = '0810512f2c9d'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -39,7 +39,7 @@ def upgrade() -> None:
     sa.Column('paid_by', sa.Integer(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['day_id'], ['days.id'], ondelete='SET NULL'),
-    sa.ForeignKeyConstraint(['paid_by'], ['trip_members.id'], ondelete='RESTRICT'),
+    sa.ForeignKeyConstraint(['paid_by'], ['trip_members.id'], ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['trip_id'], ['trips.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id')
     )
@@ -50,7 +50,7 @@ def upgrade() -> None:
     sa.Column('member_id', sa.Integer(), nullable=False),
     sa.Column('amount_cents', sa.Integer(), nullable=False),
     sa.ForeignKeyConstraint(['expense_id'], ['expenses.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['member_id'], ['trip_members.id'], ondelete='RESTRICT'),
+    sa.ForeignKeyConstraint(['member_id'], ['trip_members.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('expense_id', 'member_id')
     )
     # ### end Alembic commands ###
