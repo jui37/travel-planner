@@ -165,6 +165,26 @@ export interface paths {
         patch: operations["move_place_api_places__place_id__move_patch"];
         trace?: never;
     };
+    "/api/shared/{share_slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Shared Trip
+         * @description 公開唯讀。查不到與已撤銷回應完全相同（不可區分）。
+         */
+        get: operations["read_shared_trip_api_shared__share_slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips": {
         parameters: {
             query?: never;
@@ -214,6 +234,37 @@ export interface paths {
         /** Create Day */
         post: operations["create_day_api_trips__trip_id__days_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Share Link
+         * @description 確保這個行程已分享並回傳連結。
+         *
+         *     冪等：已分享就回同一個 slug，不重新產生——按兩次「分享」不該讓
+         *     剛複製的連結失效。因此回 200 而非 201（多數情況沒有創造新東西）。
+         */
+        post: operations["create_share_link_api_trips__trip_id__share_post"];
+        /**
+         * Revoke Share Link
+         * @description 撤銷分享。
+         *
+         *     **不可逆**：之後重新開啟會產生全新的 slug，舊連結不會復活。
+         *     capability URL 的核心是「持有連結即權限」，所以撤銷必須是真的撤銷；
+         *     若舊連結能復活，那個開關給的是虛假的安全感。
+         */
+        delete: operations["revoke_share_link_api_trips__trip_id__share_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -318,6 +369,51 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ShareOut */
+        ShareOut: {
+            /** Share Slug */
+            share_slug: string;
+        };
+        /** SharedDayOut */
+        SharedDayOut: {
+            /** Note */
+            note: string | null;
+            /**
+             * Places
+             * @default []
+             */
+            places: components["schemas"]["SharedPlaceOut"][];
+        };
+        /** SharedPlaceOut */
+        SharedPlaceOut: {
+            /** Gmaps Url */
+            gmaps_url: string | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+        };
+        /**
+         * SharedTripOut
+         * @description 公開端點專用。**刻意不重用 TripDetailOut**。
+         *
+         *     重用的話，未來任何加進 TripDetailOut 的欄位都會自動變成公開的——
+         *     M9 記帳若在 trip 上加預算欄位，它會在沒有人注意的情況下出現在
+         *     每一個分享連結裡。獨立 schema 讓洩漏需要一個刻意的動作。
+         *
+         *     也不含任何 id：公開頁沒有東西可以編輯，所以不需要。
+         */
+        SharedTripOut: {
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["SharedDayOut"][];
+            /** Start Date */
+            start_date: string | null;
+            /** Title */
+            title: string;
+        };
         /** TripDetailOut */
         TripDetailOut: {
             /**
@@ -332,6 +428,8 @@ export interface components {
             days: components["schemas"]["DayOut"][];
             /** Id */
             id: number;
+            /** Share Slug */
+            share_slug?: string | null;
             /** Start Date */
             start_date: string | null;
             /** Title */
@@ -743,6 +841,37 @@ export interface operations {
             };
         };
     };
+    read_shared_trip_api_shared__share_slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedTripOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_trips_api_trips_get: {
         parameters: {
             query?: never;
@@ -914,6 +1043,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DayOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_share_link_api_trips__trip_id__share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_share_link_api_trips__trip_id__share_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -277,6 +277,119 @@
         "title": "RegisterIn",
         "type": "object"
       },
+      "ShareOut": {
+        "properties": {
+          "share_slug": {
+            "title": "Share Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "share_slug"
+        ],
+        "title": "ShareOut",
+        "type": "object"
+      },
+      "SharedDayOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "places": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SharedPlaceOut"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "SharedDayOut",
+        "type": "object"
+      },
+      "SharedPlaceOut": {
+        "properties": {
+          "gmaps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmaps Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "name",
+          "gmaps_url",
+          "note"
+        ],
+        "title": "SharedPlaceOut",
+        "type": "object"
+      },
+      "SharedTripOut": {
+        "description": "公開端點專用。**刻意不重用 TripDetailOut**。\n\n重用的話，未來任何加進 TripDetailOut 的欄位都會自動變成公開的——\nM9 記帳若在 trip 上加預算欄位，它會在沒有人注意的情況下出現在\n每一個分享連結裡。獨立 schema 讓洩漏需要一個刻意的動作。\n\n也不含任何 id：公開頁沒有東西可以編輯，所以不需要。",
+        "properties": {
+          "days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SharedDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "start_date"
+        ],
+        "title": "SharedTripOut",
+        "type": "object"
+      },
       "TripDetailOut": {
         "properties": {
           "created_at": {
@@ -295,6 +408,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "share_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Slug"
           },
           "start_date": {
             "anyOf": [
@@ -944,6 +1068,49 @@
         ]
       }
     },
+    "/api/shared/{share_slug}": {
+      "get": {
+        "description": "公開唯讀。查不到與已撤銷回應完全相同（不可區分）。",
+        "operationId": "read_shared_trip_api_shared__share_slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_slug",
+            "required": true,
+            "schema": {
+              "title": "Share Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedTripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Shared Trip",
+        "tags": [
+          "share"
+        ]
+      }
+    },
     "/api/trips": {
       "get": {
         "operationId": "list_trips_api_trips_get",
@@ -1182,6 +1349,83 @@
         "summary": "Create Day",
         "tags": [
           "days"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/share": {
+      "delete": {
+        "description": "撤銷分享。\n\n**不可逆**：之後重新開啟會產生全新的 slug，舊連結不會復活。\ncapability URL 的核心是「持有連結即權限」，所以撤銷必須是真的撤銷；\n若舊連結能復活，那個開關給的是虛假的安全感。",
+        "operationId": "revoke_share_link_api_trips__trip_id__share_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Share Link",
+        "tags": [
+          "share"
+        ]
+      },
+      "post": {
+        "description": "確保這個行程已分享並回傳連結。\n\n冪等：已分享就回同一個 slug，不重新產生——按兩次「分享」不該讓\n剛複製的連結失效。因此回 200 而非 201（多數情況沒有創造新東西）。",
+        "operationId": "create_share_link_api_trips__trip_id__share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Share Link",
+        "tags": [
+          "share"
         ]
       }
     }
