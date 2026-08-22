@@ -11,8 +11,9 @@ from app.schemas import (
     MemberIn,
     MemberOut,
     MemberPatch,
+    SettlementOut,
 )
-from app.settlement import split_evenly
+from app.settlement import net_balances, settle, split_evenly
 
 router = APIRouter(tags=["expenses"])
 
@@ -159,3 +160,48 @@ def delete_expense(
 ) -> None:
     db.delete(expense)
     db.commit()
+
+
+@router.get("/api/trips/{trip_id}/settlement", response_model=SettlementOut)
+def get_settlement(
+    trip: Trip = Depends(get_owned_trip), db: Session = Depends(get_db)
+) -> dict:
+    """把純函式接上真實資料：算出每人淨額與一組可行的轉帳。
+
+    查詢固定三次（成員、支出、分攤），不隨支出筆數成長。
+    """
+    members = list(
+        db.scalars(
+            select(TripMember).where(TripMember.trip_id == trip.id).order_by(TripMember.id)
+        )
+    )
+    expenses = list(db.scalars(select(Expense).where(Expense.trip_id == trip.id)))
+
+    paid: dict[int, int] = {m.id: 0 for m in members}
+    owed: dict[int, int] = {m.id: 0 for m in members}
+    for expense in expenses:
+        paid[expense.paid_by] = paid.get(expense.paid_by, 0) + expense.amount_cents
+
+    expense_ids = [e.id for e in expenses]
+    if expense_ids:
+        for split in db.scalars(
+            select(ExpenseSplit).where(ExpenseSplit.expense_id.in_(expense_ids))
+        ):
+            owed[split.member_id] = owed.get(split.member_id, 0) + split.amount_cents
+
+    balances = net_balances(paid, owed)
+    names = {m.id: m.name for m in members}
+    return {
+        "balances": [
+            {"member_id": mid, "name": names[mid], "net_cents": balances.get(mid, 0)}
+            for mid in sorted(names)
+        ],
+        "transfers": [
+            {
+                "from_member_id": t.from_member_id,
+                "to_member_id": t.to_member_id,
+                "amount_cents": t.amount_cents,
+            }
+            for t in settle(balances)
+        ],
+    }

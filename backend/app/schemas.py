@@ -204,3 +204,22 @@ class ExpenseOut(BaseModel):
     day_id: int | None
     paid_by: int
     splits: list[SplitOut] = []
+
+
+class BalanceOut(BaseModel):
+    member_id: int
+    name: str
+    net_cents: int
+
+
+class TransferOut(BaseModel):
+    from_member_id: int
+    to_member_id: int
+    amount_cents: int
+
+
+class SettlementOut(BaseModel):
+    """淨額本身就有價值（「我還欠 300」），不是只有轉帳清單。"""
+
+    balances: list[BalanceOut]
+    transfers: list[TransferOut]
