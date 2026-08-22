@@ -76,3 +76,58 @@ class Place(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class TripMember(Base):
+    """同行成員。刻意不連 users——輕量名字標籤，無帳號、無編輯權，
+    分帳因此不觸碰 v2 共編的權限與同步問題（spec §4 決定 5）。"""
+
+    __tablename__ = "trip_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(50))
+
+
+class Expense(Base):
+    __tablename__ = "expenses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), index=True
+    )
+    # SET NULL：刪掉某一天不該讓那天的花費記錄跟著消失。
+    # NULL 就是「未分類／行前開銷」——spec 本來就這樣用這個欄位。
+    day_id: Mapped[int | None] = mapped_column(
+        ForeignKey("days.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    title: Mapped[str] = mapped_column(String(120))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    # v1 固定 TWD、介面不開放選擇。混幣別會讓結算把數字直接相加、
+    # 算出無意義的結果而且不報錯——能選但會算錯，比不能選更糟。
+    currency: Mapped[str] = mapped_column(String(3), default="TWD")
+    # RESTRICT：付過錢的成員不能刪，否則「這筆誰付的」永遠答不出來。
+    paid_by: Mapped[int] = mapped_column(
+        ForeignKey("trip_members.id", ondelete="RESTRICT")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ExpenseSplit(Base):
+    """某筆支出中，某個成員該分攤多少。"""
+
+    __tablename__ = "expense_splits"
+
+    # 複合主鍵：同一人在同一筆支出裡只能出現一次，
+    # 「重複分攤」在資料庫層就不可能發生。
+    expense_id: Mapped[int] = mapped_column(
+        ForeignKey("expenses.id", ondelete="CASCADE"), primary_key=True
+    )
+    member_id: Mapped[int] = mapped_column(
+        ForeignKey("trip_members.id", ondelete="RESTRICT"), primary_key=True
+    )
+    amount_cents: Mapped[int] = mapped_column(Integer)
