@@ -76,3 +76,62 @@ class Place(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class TripMember(Base):
+    """同行成員。刻意不連 users——輕量名字標籤，無帳號、無編輯權，
+    分帳因此不觸碰 v2 共編的權限與同步問題（spec §4 決定 5）。"""
+
+    __tablename__ = "trip_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(50))
+
+
+class Expense(Base):
+    __tablename__ = "expenses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), index=True
+    )
+    # SET NULL：刪掉某一天不該讓那天的花費記錄跟著消失。
+    # NULL 就是「未分類／行前開銷」——spec 本來就這樣用這個欄位。
+    day_id: Mapped[int | None] = mapped_column(
+        ForeignKey("days.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    title: Mapped[str] = mapped_column(String(120))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    # v1 固定 TWD、介面不開放選擇。混幣別會讓結算把數字直接相加、
+    # 算出無意義的結果而且不報錯——能選但會算錯，比不能選更糟。
+    currency: Mapped[str] = mapped_column(String(3), default="TWD")
+    # CASCADE 而非 RESTRICT——不是因為不想保護，是因為資料庫做不到：
+    # 刪 trip 會 CASCADE 到 trip_members，那個刪除會觸發這裡的 RESTRICT 而卡死。
+    # 「有記錄的成員不能刪」的守門因此移到應用層（routers/expenses.py 的
+    # delete_member 明確查詢後回 409），這是唯一能同時滿足兩種刪除路徑的做法。
+    paid_by: Mapped[int] = mapped_column(
+        ForeignKey("trip_members.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ExpenseSplit(Base):
+    """某筆支出中，某個成員該分攤多少。"""
+
+    __tablename__ = "expense_splits"
+
+    # 複合主鍵：同一人在同一筆支出裡只能出現一次，
+    # 「重複分攤」在資料庫層就不可能發生。
+    expense_id: Mapped[int] = mapped_column(
+        ForeignKey("expenses.id", ondelete="CASCADE"), primary_key=True
+    )
+    # 同 paid_by：守門在應用層，理由見 Expense.paid_by 的註解
+    member_id: Mapped[int] = mapped_column(
+        ForeignKey("trip_members.id", ondelete="CASCADE"), primary_key=True
+    )
+    amount_cents: Mapped[int] = mapped_column(Integer)

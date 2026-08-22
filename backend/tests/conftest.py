@@ -4,7 +4,7 @@ from collections.abc import Generator
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import Base, get_db
 from app.main import app
@@ -62,6 +62,20 @@ def other_client(client: TestClient) -> Generator[TestClient]:
     with TestClient(app) as c:
         _register_and_login(c, "other@example.com")
         yield c
+
+
+@pytest.fixture
+def db() -> Generator[Session]:
+    """直接操作資料庫的 session。
+
+    用來測 API 打不到的東西——例如外鍵的 ON DELETE 行為。
+    那是資料庫層的保證，不該只透過 HTTP 間接驗證。
+    """
+    session = TestSession()
+    try:
+        yield session
+    finally:
+        session.close()
 
 
 @pytest.fixture
