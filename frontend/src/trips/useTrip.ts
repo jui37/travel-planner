@@ -28,3 +28,23 @@ export function useUpdateTrip(tripId: number) {
     },
   })
 }
+
+export function useCreateShare(tripId: number) {
+  return useMutation({
+    mutationFn: () =>
+      unwrap<Schemas['ShareOut']>(
+        api.POST('/api/trips/{trip_id}/share', { params: { path: { trip_id: tripId } } }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+  })
+}
+
+export function useRevokeShare(tripId: number) {
+  return useMutation({
+    mutationFn: () =>
+      unwrap<void>(
+        api.DELETE('/api/trips/{trip_id}/share', { params: { path: { trip_id: tripId } } }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+  })
+}
