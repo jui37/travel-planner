@@ -15,6 +15,7 @@ import { Button } from '../ui/Button'
 import { PageSpinner } from '../ui/Spinner'
 import { DayCard } from './DayCard'
 import { PlaceList } from './PlaceList'
+import { ShareSection } from './ShareSection'
 import { useCreateDay } from './useDays'
 import { useMovePlace } from './usePlaces'
 import { useTrip, useUpdateTrip } from './useTrip'
@@ -135,6 +136,8 @@ export function TripDetailPage() {
             </p>
           </>
         )}
+        {/* 編輯標題時不顯示分享區塊——一次只讓使用者面對一件事 */}
+        {!editing && <ShareSection trip={trip} />}
       </header>
 
       {trip.days.length === 0 && <p className="mb-8 text-ink-soft">還沒有安排任何一天。</p>}
