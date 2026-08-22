@@ -1,0 +1,100 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { api, unwrap, type Schemas } from '../api/client'
+import { queryClient } from '../lib/queryClient'
+
+export type Member = Schemas['MemberOut']
+export type Expense = Schemas['ExpenseOut']
+export type Settlement = Schemas['SettlementOut']
+
+/**
+ * 成員、支出、結算三者互相牽動：改一個成員的名字會改變結算顯示的姓名，
+ * 記一筆支出會同時改變支出列表與結算。所以任何異動都讓三個 query 一起失效。
+ *
+ * 這比逐一判斷「這個動作會影響哪些」可靠——判斷錯的成本是畫面靜靜顯示過期資料。
+ */
+function invalidateAll(tripId: number) {
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['members', tripId] })
+    void queryClient.invalidateQueries({ queryKey: ['expenses', tripId] })
+    void queryClient.invalidateQueries({ queryKey: ['settlement', tripId] })
+  }
+}
+
+export function useMembers(tripId: number) {
+  return useQuery<Member[]>({
+    queryKey: ['members', tripId],
+    enabled: Number.isInteger(tripId) && tripId > 0,
+    queryFn: () =>
+      unwrap(api.GET('/api/trips/{trip_id}/members', { params: { path: { trip_id: tripId } } })),
+  })
+}
+
+export function useCreateMember(tripId: number) {
+  return useMutation({
+    mutationFn: (name: string) =>
+      unwrap<Member>(
+        api.POST('/api/trips/{trip_id}/members', {
+          params: { path: { trip_id: tripId } },
+          body: { name },
+        }),
+      ),
+    onSuccess: invalidateAll(tripId),
+  })
+}
+
+export function useDeleteMember(tripId: number) {
+  return useMutation({
+    mutationFn: (memberId: number) =>
+      unwrap<void>(
+        api.DELETE('/api/members/{member_id}', { params: { path: { member_id: memberId } } }),
+      ),
+    onSuccess: invalidateAll(tripId),
+  })
+}
+
+export function useExpenseList(tripId: number) {
+  return useQuery<Expense[]>({
+    queryKey: ['expenses', tripId],
+    enabled: Number.isInteger(tripId) && tripId > 0,
+    queryFn: () =>
+      unwrap(api.GET('/api/trips/{trip_id}/expenses', { params: { path: { trip_id: tripId } } })),
+  })
+}
+
+export function useCreateExpense(tripId: number) {
+  return useMutation({
+    mutationFn: (body: {
+      title: string
+      amount_cents: number
+      day_id: number | null
+      paid_by: number
+      participant_ids: number[]
+    }) =>
+      unwrap<Expense>(
+        api.POST('/api/trips/{trip_id}/expenses', {
+          params: { path: { trip_id: tripId } },
+          body,
+        }),
+      ),
+    onSuccess: invalidateAll(tripId),
+  })
+}
+
+export function useDeleteExpense(tripId: number) {
+  return useMutation({
+    mutationFn: (expenseId: number) =>
+      unwrap<void>(
+        api.DELETE('/api/expenses/{expense_id}', { params: { path: { expense_id: expenseId } } }),
+      ),
+    onSuccess: invalidateAll(tripId),
+  })
+}
+
+export function useSettlement(tripId: number) {
+  return useQuery<Settlement>({
+    queryKey: ['settlement', tripId],
+    enabled: Number.isInteger(tripId) && tripId > 0,
+    queryFn: () =>
+      unwrap(api.GET('/api/trips/{trip_id}/settlement', { params: { path: { trip_id: tripId } } })),
+  })
+}

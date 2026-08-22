@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test'
+import { createTrip, signUp } from './helpers'
+
+/**
+ * 這條測試守的是「記帳流程接得起來」與「誠實命名有出現在畫面上」，
+ * **不是** 結算演算法的正確性。
+ *
+ * 實測過：把 split_evenly 的餘數規則改壞，這條測試照樣通過——
+ * 因為這裡用的金額（600 ÷ 2）剛好整除，碰不到餘數。
+ * 演算法細節由 backend/tests/test_settlement.py 的單元測試守。
+ *
+ * 分層要對得上，不要假設 E2E 涵蓋得到演算法。
+ */
+test('記一筆支出後，結算金額正確', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['伏見稻荷大社'])
+
+  await page.getByRole('link', { name: '記帳分帳 →' }).click()
+  await expect(page.getByRole('heading', { name: '記帳分帳' })).toBeVisible()
+
+  for (const name of ['Alice', 'Bob']) {
+    await page.getByLabel('新增成員名稱').fill(name)
+    await page.getByRole('button', { name: '＋ 新增成員' }).click()
+    await expect(page.getByRole('button', { name: `刪除 ${name}` })).toBeVisible()
+  }
+
+  await page.getByLabel('花費項目').fill('晚餐')
+  await page.getByLabel('金額').fill('600')
+  await page.getByLabel('誰付的').selectOption({ label: 'Alice' })
+  await page.getByRole('checkbox').first().check()
+  await page.getByRole('checkbox').nth(1).check()
+  await page.getByRole('button', { name: '記一筆' }).click()
+
+  // Alice 付 600、兩人均分 → Alice 應收 300、Bob 應付 300
+  await expect(page.getByText('應收 300 元')).toBeVisible()
+  await expect(page.getByText('應付 300 元')).toBeVisible()
+  await expect(page.getByText('Bob → Alice：300 元')).toBeVisible()
+
+  // 誠實命名必須出現在畫面上，不只是程式碼註解
+  await expect(page.getByText('不保證是轉帳次數最少的組合')).toBeVisible()
+})

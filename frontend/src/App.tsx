@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { LoginPage } from './auth/LoginPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { RegisterPage } from './auth/RegisterPage'
+import { ExpensePage } from './expenses/ExpensePage'
 import { SharedTripPage } from './share/SharedTripPage'
 import { TripDetailPage } from './trips/TripDetailPage'
 import { TripListPage } from './trips/TripListPage'
@@ -19,6 +20,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/trips" element={<TripListPage />} />
           <Route path="/trips/:tripId" element={<TripDetailPage />} />
+          <Route path="/trips/:tripId/expenses" element={<ExpensePage />} />
         </Route>
       </Route>
       <Route path="/" element={<Navigate to="/trips" replace />} />
