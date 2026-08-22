@@ -19,8 +19,9 @@ TestSession = sessionmaker(bind=engine)
 @pytest.fixture(autouse=True)
 def _fresh_schema() -> Generator[None]:
     from app.routers.auth import LIMITERS
+    from app.routers.share import public_reads
 
-    for limiter in LIMITERS:
+    for limiter in (*LIMITERS, public_reads):
         limiter.clear()
     Base.metadata.create_all(engine)
     yield

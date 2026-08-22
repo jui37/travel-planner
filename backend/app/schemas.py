@@ -75,6 +75,38 @@ class ShareOut(BaseModel):
     share_slug: str
 
 
+class SharedPlaceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    gmaps_url: str | None
+    note: str | None
+
+
+class SharedDayOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    note: str | None
+    places: list[SharedPlaceOut] = []
+
+
+class SharedTripOut(BaseModel):
+    """公開端點專用。**刻意不重用 TripDetailOut**。
+
+    重用的話，未來任何加進 TripDetailOut 的欄位都會自動變成公開的——
+    M9 記帳若在 trip 上加預算欄位，它會在沒有人注意的情況下出現在
+    每一個分享連結裡。獨立 schema 讓洩漏需要一個刻意的動作。
+
+    也不含任何 id：公開頁沒有東西可以編輯，所以不需要。
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    start_date: date | None
+    days: list[SharedDayOut] = []
+
+
 class DayIn(BaseModel):
     note: str | None = None
 

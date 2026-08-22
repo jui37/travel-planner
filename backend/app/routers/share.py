@@ -1,18 +1,24 @@
 import secrets
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_owned_trip
-from app.models import Trip
-from app.schemas import ShareOut
+from app.models import Day, Place, Trip
+from app.ratelimit import SlidingWindowLimiter, client_ip
+from app.schemas import SharedTripOut, ShareOut
 
 router = APIRouter(tags=["share"])
 
 # 16 字元、約 96 bits。暴力猜測在物理上不可行——安全性完全來自 slug 本身，
 # 不依賴任何速率限制。
 SLUG_BYTES = 12
+
+# 全站唯一不需認證就會打資料庫的端點。額度給寬——這**不是**為了防猜測
+# （96 bits 猜不到），是不要讓它變成免費的資料庫負載放大器。
+public_reads = SlidingWindowLimiter(window_seconds=3600.0, limit=120, max_keys=10_000)
 
 
 @router.post("/api/trips/{trip_id}/share", response_model=ShareOut)
@@ -44,3 +50,43 @@ def revoke_share_link(
     if trip.share_slug is not None:
         trip.share_slug = None
         db.commit()
+
+
+@router.get("/api/shared/{share_slug}", response_model=SharedTripOut)
+def read_shared_trip(
+    share_slug: str,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict:
+    """公開唯讀。查不到與已撤銷回應完全相同（不可區分）。"""
+    ip = client_ip(request)
+    if public_reads.is_blocked(ip):
+        raise HTTPException(status_code=429, detail="Too many requests")
+    public_reads.record(ip)
+
+    # 被任何中間層快取住的話，撤銷之後那份快取仍然可讀
+    response.headers["Cache-Control"] = "no-store"
+
+    trip = db.scalar(select(Trip).where(Trip.share_slug == share_slug))
+    if trip is None:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    days = list(db.scalars(select(Day).where(Day.trip_id == trip.id).order_by(Day.position)))
+    places_by_day: dict[int, list[Place]] = {d.id: [] for d in days}
+    if days:
+        # 一次撈完所有天的地點再分組——每天各查一次就是 N+1
+        for p in db.scalars(
+            select(Place)
+            .where(Place.day_id.in_(places_by_day))
+            .order_by(Place.day_id, Place.position)
+        ):
+            places_by_day[p.day_id].append(p)
+
+    # 明確列舉欄位，不用 **trip.__dict__——後者會把未來新增的欄位一起帶出去，
+    # 等於讓「不洩漏」這件事只剩 response_model 一道防線
+    return {
+        "title": trip.title,
+        "start_date": trip.start_date,
+        "days": [{"note": d.note, "places": places_by_day[d.id]} for d in days],
+    }
