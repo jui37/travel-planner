@@ -38,6 +38,11 @@ class Trip(Base):
     )
     title: Mapped[str] = mapped_column(String(120))
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # NULL＝未分享。不另設 is_public 布林——兩個欄位可組出四種狀態，
+    # 其中 is_public=true 但 slug 為 NULL 沒有意義，無效狀態是 bug 溫床。
+    share_slug: Mapped[str | None] = mapped_column(
+        String(32), unique=True, index=True, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
