@@ -69,6 +69,12 @@ class TripListItemOut(TripOut):
     place_count: int
 
 
+class ShareOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    share_slug: str
+
+
 class DayIn(BaseModel):
     note: str | None = None
 
@@ -121,3 +127,5 @@ class DayOut(BaseModel):
 
 class TripDetailOut(TripOut):
     days: list[DayOut] = []
+    # 擁有者的私有視圖，讓前端知道現在有沒有分享、連結是什麼
+    share_slug: str | None = None
