@@ -161,3 +161,65 @@ class TripDetailOut(TripOut):
     days: list[DayOut] = []
     # 擁有者的私有視圖，讓前端知道現在有沒有分享、連結是什麼
     share_slug: str | None = None
+
+
+class MemberIn(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+
+
+class MemberPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=50)
+
+
+class MemberOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class ExpenseIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    amount_cents: int = Field(gt=0)
+    day_id: int | None = None
+    paid_by: int
+    # 至少一人——否則均分會除以零
+    participant_ids: list[int] = Field(min_length=1)
+
+
+class SplitOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    member_id: int
+    amount_cents: int
+
+
+class ExpenseOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    amount_cents: int
+    currency: str
+    day_id: int | None
+    paid_by: int
+    splits: list[SplitOut] = []
+
+
+class BalanceOut(BaseModel):
+    member_id: int
+    name: str
+    net_cents: int
+
+
+class TransferOut(BaseModel):
+    from_member_id: int
+    to_member_id: int
+    amount_cents: int
+
+
+class SettlementOut(BaseModel):
+    """淨額本身就有價值（「我還欠 300」），不是只有轉帳清單。"""
+
+    balances: list[BalanceOut]
+    transfers: list[TransferOut]

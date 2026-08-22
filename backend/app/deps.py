@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Day, Place, Trip, User, UserSession
+from app.models import Day, Expense, Place, Trip, TripMember, User, UserSession
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
@@ -69,3 +69,34 @@ def get_owned_place(
     if not place:
         raise HTTPException(status_code=404, detail="Place not found")
     return place
+
+
+def get_owned_member(
+    member_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TripMember:
+    """trip_members 表上沒有 owner_id，擁有權在父層——join 回 trips。"""
+    member = db.scalar(
+        select(TripMember)
+        .join(Trip, TripMember.trip_id == Trip.id)
+        .where(TripMember.id == member_id, Trip.owner_id == user.id)
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found")
+    return member
+
+
+def get_owned_expense(
+    expense_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Expense:
+    expense = db.scalar(
+        select(Expense)
+        .join(Trip, Expense.trip_id == Trip.id)
+        .where(Expense.id == expense_id, Trip.owner_id == user.id)
+    )
+    if not expense:
+        raise HTTPException(status_code=404, detail="Expense not found")
+    return expense

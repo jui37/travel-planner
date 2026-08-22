@@ -107,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Expense */
+        delete: operations["delete_expense_api_expenses__expense_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -122,6 +139,31 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Member
+         * @description 有金錢記錄的成員不能刪。
+         *
+         *     ⚠️ 資料庫層是 CASCADE（理由見 models.py 的註解），**不會**擋下來，
+         *     所以這裡必須明確查詢——不能倚賴 IntegrityError。
+         *     刪了的話，他付的支出會一起消失、他的分攤會讓那筆支出的金額對不上。
+         */
+        delete: operations["delete_member_api_members__member_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Member */
+        patch: operations["update_member_api_members__member_id__patch"];
         trace?: never;
     };
     "/api/places/{place_id}": {
@@ -239,6 +281,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Expenses */
+        get: operations["list_expenses_api_trips__trip_id__expenses_get"];
+        put?: never;
+        /**
+         * Create Expense
+         * @description 建立支出並由**伺服器**計算分攤。
+         *
+         *     前端只送 participant_ids——分攤規則只存在一個地方，
+         *     前端不可能算出跟後端不一樣的結果。
+         *
+         *     注意：付款人**不必**是參與者（Alice 請客但自己沒吃是合理情境），
+         *     這裡刻意沒有那個檢查，且有測試釘住。
+         */
+        post: operations["create_expense_api_trips__trip_id__expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Members */
+        get: operations["list_members_api_trips__trip_id__members_get"];
+        put?: never;
+        /** Create Member */
+        post: operations["create_member_api_trips__trip_id__members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settlement
+         * @description 把純函式接上真實資料：算出每人淨額與一組可行的轉帳。
+         *
+         *     查詢固定三次（成員、支出、分攤），不隨支出筆數成長。
+         */
+        get: operations["get_settlement_api_trips__trip_id__settlement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/share": {
         parameters: {
             query?: never;
@@ -274,6 +383,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BalanceOut */
+        BalanceOut: {
+            /** Member Id */
+            member_id: number;
+            /** Name */
+            name: string;
+            /** Net Cents */
+            net_cents: number;
+        };
         /** DayIn */
         DayIn: {
             /** Note */
@@ -298,6 +416,39 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** ExpenseIn */
+        ExpenseIn: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Day Id */
+            day_id?: number | null;
+            /** Paid By */
+            paid_by: number;
+            /** Participant Ids */
+            participant_ids: number[];
+            /** Title */
+            title: string;
+        };
+        /** ExpenseOut */
+        ExpenseOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Currency */
+            currency: string;
+            /** Day Id */
+            day_id: number | null;
+            /** Id */
+            id: number;
+            /** Paid By */
+            paid_by: number;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["SplitOut"][];
+            /** Title */
+            title: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -312,6 +463,23 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MemberIn */
+        MemberIn: {
+            /** Name */
+            name: string;
+        };
+        /** MemberOut */
+        MemberOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** MemberPatch */
+        MemberPatch: {
+            /** Name */
+            name?: string | null;
         };
         /** PlaceIn */
         PlaceIn: {
@@ -369,6 +537,16 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * SettlementOut
+         * @description 淨額本身就有價值（「我還欠 300」），不是只有轉帳清單。
+         */
+        SettlementOut: {
+            /** Balances */
+            balances: components["schemas"]["BalanceOut"][];
+            /** Transfers */
+            transfers: components["schemas"]["TransferOut"][];
+        };
         /** ShareOut */
         ShareOut: {
             /** Share Slug */
@@ -413,6 +591,22 @@ export interface components {
             start_date: string | null;
             /** Title */
             title: string;
+        };
+        /** SplitOut */
+        SplitOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Member Id */
+            member_id: number;
+        };
+        /** TransferOut */
+        TransferOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** From Member Id */
+            from_member_id: number;
+            /** To Member Id */
+            to_member_id: number;
         };
         /** TripDetailOut */
         TripDetailOut: {
@@ -722,6 +916,35 @@ export interface operations {
             };
         };
     };
+    delete_expense_api_expenses__expense_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -740,6 +963,70 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    delete_member_api_members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_member_api_members__member_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1042,6 +1329,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_expenses_api_trips__trip_id__expenses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_expense_api_trips__trip_id__expenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_members_api_trips__trip_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_member_api_trips__trip_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settlement_api_trips__trip_id__settlement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
                 };
             };
             /** @description Validation Error */
