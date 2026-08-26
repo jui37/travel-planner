@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 /** 每次執行用不同的 email，避免多次跑測試互相干擾 */
@@ -85,4 +85,39 @@ export async function pressDragKey(page: Page, key: string): Promise<void> {
   const before = (await live.textContent()) ?? ''
   await page.keyboard.press(key)
   await expect(live).not.toHaveText(before)
+}
+
+/**
+ * 用真的觸控事件把 from 拖到 to。
+ *
+ * 為什麼不用 locator.dragTo()：那個走的是滑鼠事件，測不到觸控那條程式路徑——
+ * 而觸控正是 M7 唯一沒被涵蓋、也正好壞掉的那條。
+ *
+ * 為什麼要動用 CDP：Playwright 的 page.touchscreen 只有 tap()，沒有 move()，
+ * 沒辦法組出一個拖曳手勢。Input.dispatchTouchEvent 是目前唯一的辦法。
+ */
+export async function touchDrag(page: Page, from: Locator, to: Locator): Promise<void> {
+  // CDP 收的是「視窗座標」，元素捲出畫面外的話算出來的位置會是錯的
+  await from.scrollIntoViewIfNeeded()
+  const a = await from.boundingBox()
+  const b = await to.boundingBox()
+  if (!a || !b) throw new Error('元素不在畫面上，量不到位置')
+
+  const cdp = await page.context().newCDPSession(page)
+  const x = a.x + a.width / 2
+  const startY = a.y + a.height / 2
+  const endY = b.y + b.height / 2
+
+  const send = (type: string, touchPoints: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent' as never, { type, touchPoints } as never)
+
+  const STEPS = 12
+  await send('touchStart', [{ x, y: startY }])
+  for (let i = 1; i <= STEPS; i += 1) {
+    await send('touchMove', [{ x, y: startY + ((endY - startY) * i) / STEPS }])
+    // 分段移動並讓每一步落在不同的動畫影格：dnd-kit 用 requestAnimationFrame
+    // 重算落點，所有事件擠在同一個影格內送完的話它只會算一次，等於一步到位
+    await page.waitForTimeout(30)
+  }
+  await send('touchEnd', [])
 }

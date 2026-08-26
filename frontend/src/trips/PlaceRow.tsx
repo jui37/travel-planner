@@ -36,13 +36,17 @@ export function PlaceRow({
       className={`flex items-start gap-3 border-b border-rule py-3 ${isDragging ? 'opacity-40' : ''}`}
     >
       {/* 握把單獨一個 button：整列可拖的話，點進下面的輸入框就會變成拖拉。
-          M6 在這個位置預留的序號欄寬在這裡兌現。 */}
+          M6 在這個位置預留的序號欄寬在這裡兌現。
+
+          touch-none（＝ touch-action: none）不能拿掉：沒有它，瀏覽器會把
+          握把上的觸控手勢當成「使用者要捲動頁面」，一開始移動就發 pointercancel，
+          dnd-kit 的拖拉當場被取消——手機上完全不能用。e2e/touch.spec.ts 守著這件事。 */}
       <button
         type="button"
         {...attributes}
         {...listeners}
         aria-label={`拖曳排序：${place.name}`}
-        className="min-h-11 w-6 shrink-0 cursor-grab text-xs text-ink-faint focus:text-accent active:cursor-grabbing"
+        className="min-h-11 w-6 shrink-0 touch-none cursor-grab text-xs text-ink-faint focus:text-accent active:cursor-grabbing"
       >
         {String(index + 1).padStart(2, '0')}
       </button>
