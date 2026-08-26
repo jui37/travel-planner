@@ -11,6 +11,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../ui/Button'
+import { EmptyState } from '../ui/EmptyState'
 import { DayCard } from './DayCard'
 import { PlaceList } from './PlaceList'
 import { ShareSection } from './ShareSection'
@@ -125,7 +126,9 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
         {!editing && <ShareSection trip={trip} />}
       </header>
 
-      {trip.days.length === 0 && <p className="mb-8 text-ink-soft">還沒有安排任何一天。</p>}
+      {trip.days.length === 0 && (
+        <EmptyState title="還沒有安排任何一天" hint="按下面的「＋ 新增一天」開始排行程。" />
+      )}
 
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
         {trip.days.map((day, index) => (
