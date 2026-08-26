@@ -31,3 +31,17 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* 鍵盤焦點統一樣式。
+   用 :focus-visible 而非 :focus——滑鼠點擊不會出現，只有鍵盤操作才顯示。
+
+   為什麼寫成一條全域規則而不是加在每個元件的 className：這樣連未來新增的
+   元素都自動涵蓋，不會有人忘記。而且它排在 tailwind 之後，優先權足以蓋過
+   各處 input 上的 outline-none。
+
+   拖拉握把特別需要它：M7 做了鍵盤拖拉（Tab → Space → 方向鍵），
+   焦點看不見的話那個功能等於不存在。 */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
