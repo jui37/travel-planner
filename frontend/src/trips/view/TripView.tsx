@@ -128,30 +128,76 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
         </section>
       )}
 
-      {data.transfers.length > 0 && (
+      {data.expenses.length > 0 && (
         <section className="mb-12">
           <h2 className="mb-3 border-b border-rule pb-2 text-xs tracking-[0.18em] text-accent uppercase">
             分帳
           </h2>
-          <ul className="mb-3">
-            {data.transfers.map((transfer, index) => (
-              <li key={index} className="flex items-baseline justify-between gap-4 py-1 text-sm">
-                <span className="min-w-0 break-words">
-                  {nameOf(transfer.fromMemberId)} → {nameOf(transfer.toMemberId)}
+
+          {/* 三欄而不是只給淨額：看的人要能自己驗算「這個數字怎麼來的」。
+              付 0 顯示「—」而不是「0」——沒付過錢跟付了零元不是同一件事 */}
+          <p className="mb-1 flex items-baseline gap-3 text-xs tracking-widest text-ink-faint uppercase">
+            <span className="flex-1" />
+            <span className="w-20 shrink-0 text-right">付</span>
+            <span className="w-20 shrink-0 text-right">分攤</span>
+            <span className="w-24 shrink-0 text-right">淨額</span>
+          </p>
+          <ul className="mb-6">
+            {data.balances.map((balance) => (
+              <li
+                key={balance.memberId}
+                className="flex items-baseline gap-3 border-b border-rule py-2 text-sm"
+              >
+                <span className="min-w-0 flex-1 break-words">{balance.name}</span>
+                <span className="w-20 shrink-0 text-right tabular-nums text-ink-soft">
+                  {balance.paidCents === 0 ? '—' : formatCents(balance.paidCents)}
                 </span>
-                <span className="shrink-0 tabular-nums text-ink-soft">
-                  {formatCents(transfer.amountCents)}
+                <span className="w-20 shrink-0 text-right tabular-nums text-ink-soft">
+                  {formatCents(balance.owedCents)}
+                </span>
+                <span
+                  className={`w-24 shrink-0 text-right tabular-nums ${
+                    balance.netCents < 0 ? 'text-accent' : 'text-ink-soft'
+                  }`}
+                >
+                  {balance.netCents === 0
+                    ? '已結清'
+                    : balance.netCents > 0
+                      ? `應收 ${formatCents(balance.netCents)}`
+                      : `應付 ${formatCents(-balance.netCents)}`}
                 </span>
               </li>
             ))}
           </ul>
-          {/* 誠實命名：貪婪法不保證最少轉帳（M9 spec §2）。
-              宣稱最少卻不是，比演算法不夠好更嚴重。 */}
-          <p className="text-xs text-ink-soft">
-            這是一組可行的結算方式，不保證是轉帳次數最少的組合。
-          </p>
+
+          {data.transfers.length > 0 && (
+            <>
+              <p className="mb-2 text-xs tracking-[0.18em] text-ink-faint uppercase">建議轉帳</p>
+              <ul className="mb-3">
+                {data.transfers.map((transfer, index) => (
+                  <li
+                    key={index}
+                    className="flex items-baseline justify-between gap-4 py-1 text-sm"
+                  >
+                    <span className="min-w-0 break-words">
+                      {nameOf(transfer.fromMemberId)} → {nameOf(transfer.toMemberId)}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-ink-soft">
+                      {formatCents(transfer.amountCents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {/* 誠實命名：貪婪法不保證最少轉帳（M9 spec §2）。
+                  宣稱最少卻不是，比演算法不夠好更嚴重。 */}
+              <p className="text-xs text-ink-soft">
+                這是一組可行的結算方式，不保證是轉帳次數最少的組合。
+              </p>
+            </>
+          )}
         </section>
       )}
+
     </>
   )
 }

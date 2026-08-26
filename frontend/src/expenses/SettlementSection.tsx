@@ -13,19 +13,35 @@ export function SettlementSection({ tripId, members }: { tripId: number; members
         結算
       </h2>
 
+      <p className="mb-1 flex items-baseline gap-3 text-xs tracking-widest text-ink-faint uppercase">
+        <span className="flex-1" />
+        <span className="w-20 shrink-0 text-right">付</span>
+        <span className="w-20 shrink-0 text-right">分攤</span>
+        <span className="w-24 shrink-0 text-right">淨額</span>
+      </p>
       <ul className="mb-6">
         {settlement.balances.map((b) => (
           <li
             key={b.member_id}
-            className="flex items-baseline justify-between border-b border-rule py-2"
+            className="flex items-baseline gap-3 border-b border-rule py-2 text-sm"
           >
-            <span>{b.name}</span>
-            <span className={b.net_cents < 0 ? 'text-accent' : 'text-ink-soft'}>
+            <span className="min-w-0 flex-1 break-words">{b.name}</span>
+            <span className="w-20 shrink-0 text-right tabular-nums text-ink-soft">
+              {b.paid_cents === 0 ? '—' : formatCents(b.paid_cents)}
+            </span>
+            <span className="w-20 shrink-0 text-right tabular-nums text-ink-soft">
+              {formatCents(b.owed_cents)}
+            </span>
+            <span
+              className={`w-24 shrink-0 text-right tabular-nums ${
+                b.net_cents < 0 ? 'text-accent' : 'text-ink-soft'
+              }`}
+            >
               {b.net_cents === 0
                 ? '已結清'
                 : b.net_cents > 0
-                  ? `應收 ${formatCents(b.net_cents)} 元`
-                  : `應付 ${formatCents(-b.net_cents)} 元`}
+                  ? `應收 ${formatCents(b.net_cents)}`
+                  : `應付 ${formatCents(-b.net_cents)}`}
             </span>
           </li>
         ))}

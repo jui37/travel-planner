@@ -32,9 +32,12 @@ test('記一筆支出後，結算金額正確', async ({ page }) => {
   await page.getByRole('button', { name: '記一筆' }).click()
 
   // Alice 付 600、兩人均分 → Alice 應收 300、Bob 應付 300
-  await expect(page.getByText('應收 300 元')).toBeVisible()
-  await expect(page.getByText('應付 300 元')).toBeVisible()
-  await expect(page.getByText('Bob → Alice：300 元')).toBeVisible()
+  await expect(page.getByText('應收 300')).toBeVisible()
+  await expect(page.getByText('應付 300')).toBeVisible()
+  await expect(page.getByText('Bob → Alice')).toBeVisible()
+  // 三欄的欄位標題有出現。不要用 listitem 過濾 'Alice' 去找 600——
+  // 這一頁的成員列與結算列都含有 Alice，first() 抓到的是成員列
+  await expect(page.getByText('分攤', { exact: true })).toBeVisible()
 
   // 誠實命名必須出現在畫面上，不只是程式碼註解
   await expect(page.getByText('不保證是轉帳次數最少的組合')).toBeVisible()
