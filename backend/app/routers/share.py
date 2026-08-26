@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_owned_trip
-from app.models import Day, Place, Trip
+from app.models import Day, Expense, Place, Trip, TripMember
 from app.ratelimit import SlidingWindowLimiter, client_ip
+from app.reads import settlement_for, splits_by_expense
 from app.schemas import SharedTripOut, ShareOut
 
 router = APIRouter(tags=["share"])
@@ -83,10 +84,35 @@ def read_shared_trip(
         ):
             places_by_day[p.day_id].append(p)
 
-    # 明確列舉欄位，不用 **trip.__dict__——後者會把未來新增的欄位一起帶出去，
-    # 等於讓「不洩漏」這件事只剩 response_model 一道防線
+    members = list(
+        db.scalars(
+            select(TripMember).where(TripMember.trip_id == trip.id).order_by(TripMember.id)
+        )
+    )
+    expenses = list(
+        db.scalars(select(Expense).where(Expense.trip_id == trip.id).order_by(Expense.id))
+    )
+    splits = splits_by_expense(db, [e.id for e in expenses])
+
+    # 明確列舉欄位，不用 **obj.__dict__——後者會把未來新增的欄位一起帶出去，
+    # 等於讓「不洩漏」這件事只剩 response_model 一道防線。
+    # 花費也一樣要一個一個列（它有 trip_id、currency、created_at 不該出去）。
     return {
         "title": trip.title,
         "start_date": trip.start_date,
-        "days": [{"note": d.note, "places": places_by_day[d.id]} for d in days],
+        "days": [{"id": d.id, "note": d.note, "places": places_by_day[d.id]} for d in days],
+        "members": [{"id": m.id, "name": m.name} for m in members],
+        "expenses": [
+            {
+                "id": e.id,
+                "title": e.title,
+                "amount_cents": e.amount_cents,
+                "day_id": e.day_id,
+                "place_id": e.place_id,
+                "paid_by": e.paid_by,
+                "splits": splits[e.id],
+            }
+            for e in expenses
+        ],
+        "settlement": settlement_for(db, trip.id),
     }

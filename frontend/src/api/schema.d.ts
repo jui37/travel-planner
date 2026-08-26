@@ -335,9 +335,7 @@ export interface paths {
         };
         /**
          * Get Settlement
-         * @description 把純函式接上真實資料：算出每人淨額與一組可行的轉帳。
-         *
-         *     查詢固定三次（成員、支出、分攤），不隨支出筆數成長。
+         * @description 把純函式接上真實資料。組裝邏輯在 app/reads.py，與公開端點共用。
          */
         get: operations["get_settlement_api_trips__trip_id__settlement_get"];
         put?: never;
@@ -558,6 +556,8 @@ export interface components {
         };
         /** SharedDayOut */
         SharedDayOut: {
+            /** Id */
+            id: number;
             /** Note */
             note: string | null;
             /**
@@ -566,10 +566,42 @@ export interface components {
              */
             places: components["schemas"]["SharedPlaceOut"][];
         };
+        /** SharedExpenseOut */
+        SharedExpenseOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Day Id */
+            day_id: number | null;
+            /** Id */
+            id: number;
+            /** Paid By */
+            paid_by: number;
+            /** Place Id */
+            place_id: number | null;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["SplitOut"][];
+            /** Title */
+            title: string;
+        };
+        /**
+         * SharedMemberOut
+         * @description 公開的同行成員。trip_members 刻意不連 users，所以這只是一個名字標籤。
+         */
+        SharedMemberOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** SharedPlaceOut */
         SharedPlaceOut: {
             /** Gmaps Url */
             gmaps_url: string | null;
+            /** Id */
+            id: number;
             /** Name */
             name: string;
             /** Note */
@@ -579,11 +611,23 @@ export interface components {
          * SharedTripOut
          * @description 公開端點專用。**刻意不重用 TripDetailOut**。
          *
-         *     重用的話，未來任何加進 TripDetailOut 的欄位都會自動變成公開的——
-         *     M9 記帳若在 trip 上加預算欄位，它會在沒有人注意的情況下出現在
-         *     每一個分享連結裡。獨立 schema 讓洩漏需要一個刻意的動作。
+         *     重用的話，未來任何加進 TripDetailOut 的欄位都會自動變成公開的。
+         *     獨立 schema 讓洩漏需要一個刻意的動作。
          *
-         *     也不含任何 id：公開頁沒有東西可以編輯，所以不需要。
+         *     ⚠️ 2026-08-26（M10）：使用者明示決定讓分享連結顯示金額與分帳。
+         *     這是**主動擴大**白名單，不是意外——而白名單的價值正在於此：
+         *     要洩漏，得有人親手寫上去。
+         *
+         *     曝光面：成員暱稱、每筆花費的項目與金額、誰付的、誰分攤、誰欠誰多少。
+         *     不曝光：帳號、email、user_id、密碼雜湊、session。trip_members 刻意不連
+         *     users（M9 spec §4 決定 5），所以成員只是名字標籤，沒有帳號也沒有編輯權。
+         *
+         *     其餘防護不變：全站 noindex、Cache-Control: no-store、IP 限流、
+         *     撤銷後 slug 永久失效。
+         *
+         *     settlement 直接重用 SettlementOut：那三個 schema（SettlementOut /
+         *     BalanceOut / TransferOut）都沒有 from_attributes，欄位是在 router 裡
+         *     一個一個手寫組出來的，沒有「model 加欄位就自動外洩」的路徑。
          */
         SharedTripOut: {
             /**
@@ -591,6 +635,17 @@ export interface components {
              * @default []
              */
             days: components["schemas"]["SharedDayOut"][];
+            /**
+             * Expenses
+             * @default []
+             */
+            expenses: components["schemas"]["SharedExpenseOut"][];
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["SharedMemberOut"][];
+            settlement: components["schemas"]["SettlementOut"];
             /** Start Date */
             start_date: string | null;
             /** Title */
