@@ -17,6 +17,9 @@ function invalidateAll(tripId: number) {
     void queryClient.invalidateQueries({ queryKey: ['members', tripId] })
     void queryClient.invalidateQueries({ queryKey: ['expenses', tripId] })
     void queryClient.invalidateQueries({ queryKey: ['settlement', tripId] })
+    // 行程列表會顯示這趟的總額，記帳與刪帳都會改變它。
+    // 少了這行，回到列表看到的是舊數字，而且不會有任何錯誤提示
+    void queryClient.invalidateQueries({ queryKey: ['trips'] })
   }
 }
 
@@ -67,6 +70,7 @@ export function useCreateExpense(tripId: number) {
       title: string
       amount_cents: number
       day_id: number | null
+      place_id: number | null
       paid_by: number
       participant_ids: number[]
     }) =>

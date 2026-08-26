@@ -1,3 +1,4 @@
+import { formatCents } from '../lib/money'
 import { useSettlement, type Member } from './useExpenses'
 
 export function SettlementSection({ tripId, members }: { tripId: number; members: Member[] }) {
@@ -23,8 +24,8 @@ export function SettlementSection({ tripId, members }: { tripId: number; members
               {b.net_cents === 0
                 ? '已結清'
                 : b.net_cents > 0
-                  ? `應收 ${(b.net_cents / 100).toLocaleString()} 元`
-                  : `應付 ${(-b.net_cents / 100).toLocaleString()} 元`}
+                  ? `應收 ${formatCents(b.net_cents)} 元`
+                  : `應付 ${formatCents(-b.net_cents)} 元`}
             </span>
           </li>
         ))}
@@ -37,7 +38,7 @@ export function SettlementSection({ tripId, members }: { tripId: number; members
             {settlement.transfers.map((t, i) => (
               <li key={i} className="py-1 text-sm">
                 {nameOf(t.from_member_id)} → {nameOf(t.to_member_id)}：
-                {(t.amount_cents / 100).toLocaleString()} 元
+                {formatCents(t.amount_cents)} 元
               </li>
             ))}
           </ul>

@@ -1,11 +1,9 @@
 import { useState } from 'react'
+import { dayLabel } from '../lib/date'
+import { formatCents, toCents } from '../lib/money'
+import { useTrip } from '../trips/useTrip'
 import { Button } from '../ui/Button'
 import { useCreateExpense, useDeleteExpense, useExpenseList, type Member } from './useExpenses'
-
-/** 使用者輸入的是元，資料庫存的是分——轉換只在這一個地方發生 */
-function toCents(input: string): number {
-  return Math.round(Number(input) * 100)
-}
 
 export function ExpenseSection({ tripId, members }: { tripId: number; members: Member[] }) {
   const { data: expenses, isPending } = useExpenseList(tripId)
@@ -15,6 +13,10 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
   const [amount, setAmount] = useState('')
   const [paidBy, setPaidBy] = useState<number | ''>('')
   const [participants, setParticipants] = useState<number[]>([])
+  const { data: trip } = useTrip(tripId)
+  // 值的形狀是 '' | `day:${id}` | `place:${id}`——用單一字串表達三種歸屬，
+  // 因為 <select> 的 value 本來就只能是字串
+  const [attachment, setAttachment] = useState('')
 
   const nameOf = (id: number) => members.find((m) => m.id === id)?.name ?? '（已刪除）'
 
@@ -35,7 +37,7 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
             <div className="min-w-0 flex-1">
               <p>{expense.title}</p>
               <p className="text-sm text-ink-soft">
-                {(expense.amount_cents / 100).toLocaleString()} 元 · {nameOf(expense.paid_by)} 付 ·{' '}
+                {formatCents(expense.amount_cents)} 元 · {nameOf(expense.paid_by)} 付 ·{' '}
                 {expense.splits.length} 人分攤
               </p>
             </div>
@@ -57,11 +59,13 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
         onSubmit={(e) => {
           e.preventDefault()
           if (paidBy === '' || participants.length === 0) return
+          const [kind, id] = attachment.split(':')
           createExpense.mutate(
             {
               title: title.trim(),
               amount_cents: toCents(amount),
-              day_id: null,
+              day_id: kind === 'day' ? Number(id) : null,
+              place_id: kind === 'place' ? Number(id) : null,
               paid_by: paidBy,
               participant_ids: participants,
             },
@@ -70,6 +74,7 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
                 setTitle('')
                 setAmount('')
                 setParticipants([])
+                setAttachment('')
               },
             },
           )
@@ -97,6 +102,29 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
             className="min-h-11 w-32 border-b border-rule bg-transparent outline-none focus:border-accent"
           />
         </div>
+
+        <label className="mb-4 block">
+          <span className="mb-1.5 block text-xs tracking-widest text-ink-soft uppercase">
+            歸到哪
+          </span>
+          <select
+            value={attachment}
+            onChange={(e) => setAttachment(e.target.value)}
+            className="min-h-11 w-full border-b border-rule bg-transparent outline-none focus:border-accent"
+          >
+            <option value="">不指定（行前／整趟）</option>
+            {trip?.days.map((day, index) => (
+              <optgroup key={day.id} label={dayLabel(trip.start_date, index + 1)}>
+                <option value={`day:${day.id}`}>這一天</option>
+                {day.places.map((place) => (
+                  <option key={place.id} value={`place:${place.id}`}>
+                    {place.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
 
         <label className="mb-4 block">
           <span className="mb-1.5 block text-xs tracking-widest text-ink-soft uppercase">

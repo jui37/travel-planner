@@ -1,6 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
 import { isSafeHttpUrl } from '../lib/url'
 import { Button } from '../ui/Button'
 import type { Place } from './useTrip'
@@ -19,6 +20,7 @@ export function PlaceRow({
 }) {
   const updatePlace = useUpdatePlace(tripId)
   const deletePlace = useDeletePlace(tripId)
+  const [recording, setRecording] = useState(false)
 
   // 記住「最後送出的值」而不是拿 props 比較（見 M6 的 onBlur 兩個坑）
   const lastSent = useRef<Record<string, string>>({})
@@ -90,17 +92,34 @@ export function PlaceRow({
             在 Google Maps 開啟
           </a>
         )}
+        {recording && (
+          <QuickExpenseForm
+            tripId={tripId}
+            attach={{ placeId: place.id }}
+            onDone={() => setRecording(false)}
+          />
+        )}
       </div>
 
-      <Button
-        variant="ghost"
-        className="px-0 text-sm"
-        aria-label={`刪除 ${place.name}`}
-        disabled={deletePlace.isPending}
-        onClick={() => deletePlace.mutate(place.id)}
-      >
-        刪除
-      </Button>
+      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-baseline sm:gap-3">
+        <Button
+          variant="ghost"
+          className="px-0 text-sm"
+          aria-label={`為 ${place.name} 記一筆`}
+          onClick={() => setRecording(true)}
+        >
+          記一筆
+        </Button>
+        <Button
+          variant="ghost"
+          className="px-0 text-sm"
+          aria-label={`刪除 ${place.name}`}
+          disabled={deletePlace.isPending}
+          onClick={() => deletePlace.mutate(place.id)}
+        >
+          刪除
+        </Button>
+      </div>
     </li>
   )
 }
