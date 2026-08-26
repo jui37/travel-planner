@@ -121,3 +121,28 @@ export async function touchDrag(page: Page, from: Locator, to: Locator): Promise
   }
   await send('touchEnd', [])
 }
+
+/** 到記帳分帳頁加兩個成員、記一筆由第一個人付的均分花費，然後回到行程頁。 */
+export async function addExpenseViaExpensePage(
+  page: Page,
+  opts: { members: [string, string]; title: string; amount: string },
+): Promise<void> {
+  await page.getByRole('link', { name: '記帳分帳 →' }).click()
+  await expect(page.getByRole('heading', { name: '記帳分帳' })).toBeVisible()
+
+  for (const name of opts.members) {
+    await page.getByLabel('新增成員名稱').fill(name)
+    await page.getByRole('button', { name: '＋ 新增成員' }).click()
+    await expect(page.getByRole('button', { name: `刪除 ${name}` })).toBeVisible()
+  }
+
+  await page.getByLabel('花費項目').fill(opts.title)
+  await page.getByLabel('金額').fill(opts.amount)
+  await page.getByLabel('誰付的').selectOption({ label: opts.members[0] })
+  await page.getByRole('checkbox').first().check()
+  await page.getByRole('checkbox').nth(1).check()
+  await page.getByRole('button', { name: '記一筆' }).click()
+  await expect(page.getByRole('button', { name: `刪除 ${opts.title}` })).toBeVisible()
+
+  await page.getByRole('link', { name: '← 回到行程' }).click()
+}
