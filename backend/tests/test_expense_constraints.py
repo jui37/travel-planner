@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Day, Expense, ExpenseSplit, Trip, TripMember, User
+from app.models import Day, Expense, ExpenseSplit, Place, Trip, TripMember, User
 from app.security import hash_password
 
 
@@ -100,3 +100,56 @@ def test_deleting_the_trip_cascades_everything(db: Session) -> None:
 
     assert db.query(Expense).filter_by(trip_id=trip_id).count() == 0
     assert db.query(TripMember).filter_by(trip_id=trip_id).count() == 0
+
+
+def test_an_expense_cannot_be_on_a_day_and_a_place_at_once(db: Session) -> None:
+    """CHECK 約束：day_id 與 place_id 互斥。
+
+    為什麼必須互斥（見 models.py 的註解）：地點會被拖到別天，兩個欄位並存的話
+    day_id 會悄悄過期，而且不會有任何錯誤——畫面上「Day 2 的花費」會停在舊的一天。
+    """
+    trip, member, day = _trip_with_member(db)
+    place = Place(day_id=day.id, position=1, name="清水寺")
+    db.add(place)
+    db.flush()
+
+    db.add(
+        Expense(
+            trip_id=trip.id,
+            day_id=day.id,
+            place_id=place.id,
+            title="晚餐",
+            amount_cents=1000,
+            currency="TWD",
+            paid_by=member.id,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_deleting_a_place_keeps_the_expense(db: Session) -> None:
+    """SET NULL：刪掉地點不該讓那筆花費消失，只是變成「未指定」。"""
+    trip, member, day = _trip_with_member(db)
+    place = Place(day_id=day.id, position=1, name="清水寺")
+    db.add(place)
+    db.flush()
+    expense = Expense(
+        trip_id=trip.id,
+        day_id=None,
+        place_id=place.id,
+        title="門票",
+        amount_cents=400,
+        currency="TWD",
+        paid_by=member.id,
+    )
+    db.add(expense)
+    db.commit()
+
+    db.delete(place)
+    db.commit()
+    db.refresh(expense)
+
+    assert expense.id is not None
+    assert expense.place_id is None

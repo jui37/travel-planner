@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -103,6 +103,11 @@ class Expense(Base):
     day_id: Mapped[int | None] = mapped_column(
         ForeignKey("days.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # SET NULL 而非 CASCADE：刪掉地點不該讓那筆花費消失（與 day_id 同理）。
+    # 副作用是它會掉進「未指定」——資料不遺失比位置穩定重要。
+    place_id: Mapped[int | None] = mapped_column(
+        ForeignKey("places.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     title: Mapped[str] = mapped_column(String(120))
     amount_cents: Mapped[int] = mapped_column(Integer)
     # v1 固定 TWD、介面不開放選擇。混幣別會讓結算把數字直接相加、
@@ -117,6 +122,19 @@ class Expense(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        # 不是 XOR——兩個都空是合法的「未指定」（機票、行前採買）。這裡禁的是兩個都填。
+        #
+        # 為什麼必須互斥：地點會被拖到別天（M7 的功能）。若一筆花費同時記了
+        # place_id 與 day_id，把地點拖走之後 day_id 就過期了，而且不會有任何
+        # 錯誤——畫面上「Day 2 的花費」會靜靜停在舊的一天。互斥之後，
+        # 「這筆花費屬於哪一天」由地點推導，沒有會過期的欄位。
+        CheckConstraint(
+            "day_id IS NULL OR place_id IS NULL",
+            name="ck_expenses_not_both_day_and_place",
+        ),
     )
 
 
