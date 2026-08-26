@@ -514,6 +514,10 @@
       },
       "SharedDayOut": {
         "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
           "note": {
             "anyOf": [
               {
@@ -535,9 +539,89 @@
           }
         },
         "required": [
+          "id",
           "note"
         ],
         "title": "SharedDayOut",
+        "type": "object"
+      },
+      "SharedExpenseOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "day_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "paid_by": {
+            "title": "Paid By",
+            "type": "integer"
+          },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
+          "splits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SplitOut"
+            },
+            "title": "Splits",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "amount_cents",
+          "day_id",
+          "place_id",
+          "paid_by"
+        ],
+        "title": "SharedExpenseOut",
+        "type": "object"
+      },
+      "SharedMemberOut": {
+        "description": "公開的同行成員。trip_members 刻意不連 users，所以這只是一個名字標籤。",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SharedMemberOut",
         "type": "object"
       },
       "SharedPlaceOut": {
@@ -552,6 +636,10 @@
               }
             ],
             "title": "Gmaps Url"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
           },
           "name": {
             "title": "Name",
@@ -570,6 +658,7 @@
           }
         },
         "required": [
+          "id",
           "name",
           "gmaps_url",
           "note"
@@ -578,7 +667,7 @@
         "type": "object"
       },
       "SharedTripOut": {
-        "description": "公開端點專用。**刻意不重用 TripDetailOut**。\n\n重用的話，未來任何加進 TripDetailOut 的欄位都會自動變成公開的——\nM9 記帳若在 trip 上加預算欄位，它會在沒有人注意的情況下出現在\n每一個分享連結裡。獨立 schema 讓洩漏需要一個刻意的動作。\n\n也不含任何 id：公開頁沒有東西可以編輯，所以不需要。",
+        "description": "公開端點專用。**刻意不重用 TripDetailOut**。\n\n重用的話，未來任何加進 TripDetailOut 的欄位都會自動變成公開的。\n獨立 schema 讓洩漏需要一個刻意的動作。\n\n⚠️ 2026-08-26（M10）：使用者明示決定讓分享連結顯示金額與分帳。\n這是**主動擴大**白名單，不是意外——而白名單的價值正在於此：\n要洩漏，得有人親手寫上去。\n\n曝光面：成員暱稱、每筆花費的項目與金額、誰付的、誰分攤、誰欠誰多少。\n不曝光：帳號、email、user_id、密碼雜湊、session。trip_members 刻意不連\nusers（M9 spec §4 決定 5），所以成員只是名字標籤，沒有帳號也沒有編輯權。\n\n其餘防護不變：全站 noindex、Cache-Control: no-store、IP 限流、\n撤銷後 slug 永久失效。\n\nsettlement 直接重用 SettlementOut：那三個 schema（SettlementOut /\nBalanceOut / TransferOut）都沒有 from_attributes，欄位是在 router 裡\n一個一個手寫組出來的，沒有「model 加欄位就自動外洩」的路徑。",
         "properties": {
           "days": {
             "default": [],
@@ -587,6 +676,25 @@
             },
             "title": "Days",
             "type": "array"
+          },
+          "expenses": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SharedExpenseOut"
+            },
+            "title": "Expenses",
+            "type": "array"
+          },
+          "members": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SharedMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "settlement": {
+            "$ref": "#/components/schemas/SettlementOut"
           },
           "start_date": {
             "anyOf": [
@@ -607,7 +715,8 @@
         },
         "required": [
           "title",
-          "start_date"
+          "start_date",
+          "settlement"
         ],
         "title": "SharedTripOut",
         "type": "object"
@@ -1936,7 +2045,7 @@
     },
     "/api/trips/{trip_id}/settlement": {
       "get": {
-        "description": "把純函式接上真實資料：算出每人淨額與一組可行的轉帳。\n\n查詢固定三次（成員、支出、分攤），不隨支出筆數成長。",
+        "description": "把純函式接上真實資料。組裝邏輯在 app/reads.py，與公開端點共用。",
         "operationId": "get_settlement_api_trips__trip_id__settlement_get",
         "parameters": [
           {
