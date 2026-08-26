@@ -1,7 +1,10 @@
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
+import { useExpenseList, useMembers, useSettlement } from '../expenses/useExpenses'
 import { PageSpinner } from '../ui/Spinner'
 import { TripEditor } from './TripEditor'
+import { TripView } from './view/TripView'
+import { fromOwnerData } from './view/viewModel'
 import { useTrip } from './useTrip'
 
 export function TripDetailPage() {
@@ -10,6 +13,15 @@ export function TripDetailPage() {
   const validId = Number.isInteger(tripId) && tripId > 0
   // 網址是 /trips/abc 的話別浪費一次請求——後端會回 422，訊息還會變成「讀取失敗」
   const { data: trip, isPending, error } = useTrip(validId ? tripId : Number.NaN, validId)
+
+  // 模式寫在網址而不是元件狀態：重整不會跑掉，瀏覽器的上一頁能用，
+  // 也可以把「檢視這一份」的網址直接存成書籤
+  const [searchParams, setSearchParams] = useSearchParams()
+  const viewing = searchParams.get('view') === '1'
+
+  const { data: members } = useMembers(tripId)
+  const { data: expenses } = useExpenseList(tripId)
+  const { data: settlement } = useSettlement(tripId)
 
   // 只有「手上完全沒有資料」時才整頁換成錯誤畫面。
   // 背景重抓失敗也會設定 error，那時把已經看得到的行程整個丟掉太粗暴。
@@ -27,5 +39,16 @@ export function TripDetailPage() {
     )
   }
 
-  return <TripEditor trip={trip} />
+  if (viewing) {
+    // 四個 query 都到齊才組得出檢視模型
+    if (!members || !expenses || !settlement) return <PageSpinner />
+    return (
+      <TripView
+        data={fromOwnerData(trip, members, expenses, settlement)}
+        onEdit={() => setSearchParams({})}
+      />
+    )
+  }
+
+  return <TripEditor trip={trip} onView={() => setSearchParams({ view: '1' })} />
 }

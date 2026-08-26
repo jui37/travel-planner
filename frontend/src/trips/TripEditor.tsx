@@ -18,7 +18,7 @@ import { useCreateDay } from './useDays'
 import { useMovePlace } from './usePlaces'
 import { useUpdateTrip, type TripDetail } from './useTrip'
 
-export function TripEditor({ trip }: { trip: TripDetail }) {
+export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => void }) {
   const tripId = trip.id
   const updateTrip = useUpdateTrip(tripId)
   const createDay = useCreateDay(tripId)
@@ -110,6 +110,13 @@ export function TripEditor({ trip }: { trip: TripDetail }) {
                 className="ml-3 text-accent underline underline-offset-4"
               >
                 編輯
+              </button>
+              <button
+                type="button"
+                onClick={onView}
+                className="ml-3 text-accent underline underline-offset-4"
+              >
+                檢視模式
               </button>
             </p>
           </>
