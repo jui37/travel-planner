@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
 import { dayLabel } from '../lib/date'
 import { Button } from '../ui/Button'
 import type { Day, TripDetail } from './useTrip'
@@ -25,6 +26,7 @@ export function DayCard({
   // 在請求還沒回來時把內容改回原樣，比較會誤判成「沒變」而不送出，
   // 伺服器就永遠停在中間那個值，畫面卻顯示改回來的值。
   const lastSent = useRef(day.note ?? '')
+  const [recording, setRecording] = useState(false)
 
   return (
     <section className="mb-12">
@@ -32,18 +34,28 @@ export function DayCard({
         <h2 className="text-xs tracking-[0.18em] text-accent uppercase">
           {dayLabel(trip.start_date, dayNumber)}
         </h2>
-        <Button
-          variant="ghost"
-          className="px-0 text-sm"
-          disabled={deleteDay.isPending}
-          onClick={() => {
-            if (confirm(`刪除第 ${dayNumber} 天？裡面的地點也會一起刪除。`)) {
-              deleteDay.mutate(day.id)
-            }
-          }}
-        >
-          刪除這天
-        </Button>
+        <div className="flex items-baseline gap-3">
+          <Button
+            variant="ghost"
+            className="px-0 text-sm"
+            aria-label={`為第 ${dayNumber} 天記一筆`}
+            onClick={() => setRecording(true)}
+          >
+            記一筆
+          </Button>
+          <Button
+            variant="ghost"
+            className="px-0 text-sm"
+            disabled={deleteDay.isPending}
+            onClick={() => {
+              if (confirm(`刪除第 ${dayNumber} 天？裡面的地點也會一起刪除。`)) {
+                deleteDay.mutate(day.id)
+              }
+            }}
+          >
+            刪除這天
+          </Button>
+        </div>
       </div>
 
       {/* 不設 key：綁在 day.note 上的話，每次儲存成功都會 remount，
@@ -61,6 +73,14 @@ export function DayCard({
         }}
         className="mb-4 min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
       />
+
+      {recording && (
+        <QuickExpenseForm
+          tripId={trip.id}
+          attach={{ dayId: day.id }}
+          onDone={() => setRecording(false)}
+        />
+      )}
 
       {children}
     </section>

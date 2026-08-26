@@ -60,3 +60,29 @@ test('訪客在分享頁看得到花費與分帳', async ({ page, browser }) => 
 
   await guest.close()
 })
+
+test('在地點旁邊直接記一筆，金額出現在該地點底下', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['祇園'])
+  // 先用記帳頁建成員（成員管理刻意留在那一頁）
+  await addExpenseViaExpensePage(page, {
+    members: ['Alice', 'Bob'],
+    title: '機票',
+    amount: '8520',
+  })
+
+  await page.getByRole('button', { name: '為 祇園 記一筆' }).click()
+  await page.getByLabel('花費項目').fill('晚餐')
+  await page.getByLabel('金額').fill('3200')
+  await page.getByLabel('誰付的').selectOption({ label: 'Alice' })
+  await page.getByRole('checkbox').first().check()
+  await page.getByRole('checkbox').nth(1).check()
+  await page.getByRole('button', { name: '記一筆', exact: true }).click()
+
+  await page.getByRole('button', { name: '檢視模式' }).click()
+
+  // 晚餐掛在祇園底下，機票在「未指定」——兩者都算進總額
+  await expect(page.getByText('共花 11,720 元')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '未指定' })).toBeVisible()
+  await expect(page.getByText('小計 3,200')).toBeVisible()
+})

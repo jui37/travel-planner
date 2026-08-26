@@ -33,8 +33,14 @@ export async function createTrip(
   }
 
   for (const name of places) {
+    // 新增區塊預設收合。成功後刻意不收合，所以整個迴圈只需要打開一次
+    const open = page.getByRole('button', { name: '＋ 新增地點' }).first()
+    if (await open.isVisible()) await open.click()
+
     await page.getByLabel('新增地點名稱').first().fill(name)
-    await page.getByRole('button', { name: '＋ 新增地點' }).first().click()
+    // exact 不能省：getByRole 的 name 預設是**子字串**比對，
+    // 不加的話「新增」會同時命中「＋ 新增地點」與「＋ 新增一天」
+    await page.getByRole('button', { name: '新增', exact: true }).first().click()
     await expect(page.getByLabel(`地點名稱：${name}`)).toBeVisible()
   }
 }
