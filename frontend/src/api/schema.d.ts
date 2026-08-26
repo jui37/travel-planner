@@ -642,7 +642,7 @@ export interface components {
         };
         /**
          * TripListItemOut
-         * @description 列表頁專用。不把這兩個欄位加進 TripOut——它同時被 create/patch 與
+         * @description 列表頁專用。不把這些欄位加進 TripOut——它同時被 create/patch 與
          *     TripDetailOut 沿用，加了那些端點就會回傳假的 0。
          */
         TripListItemOut: {
@@ -661,6 +661,8 @@ export interface components {
             start_date: string | null;
             /** Title */
             title: string;
+            /** Total Cents */
+            total_cents: number;
         };
         /** TripOut */
         TripOut: {

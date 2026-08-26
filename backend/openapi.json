@@ -737,7 +737,7 @@
         "type": "object"
       },
       "TripListItemOut": {
-        "description": "列表頁專用。不把這兩個欄位加進 TripOut——它同時被 create/patch 與\nTripDetailOut 沿用，加了那些端點就會回傳假的 0。",
+        "description": "列表頁專用。不把這些欄位加進 TripOut——它同時被 create/patch 與\nTripDetailOut 沿用，加了那些端點就會回傳假的 0。",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -771,6 +771,10 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
           }
         },
         "required": [
@@ -779,7 +783,8 @@
           "start_date",
           "created_at",
           "day_count",
-          "place_count"
+          "place_count",
+          "total_cents"
         ],
         "title": "TripListItemOut",
         "type": "object"

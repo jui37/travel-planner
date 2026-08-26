@@ -62,11 +62,12 @@ class TripOut(BaseModel):
 
 
 class TripListItemOut(TripOut):
-    """列表頁專用。不把這兩個欄位加進 TripOut——它同時被 create/patch 與
+    """列表頁專用。不把這些欄位加進 TripOut——它同時被 create/patch 與
     TripDetailOut 沿用，加了那些端點就會回傳假的 0。"""
 
     day_count: int
     place_count: int
+    total_cents: int
 
 
 class ShareOut(BaseModel):

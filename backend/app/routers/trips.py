@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user, get_owned_trip
-from app.models import Day, Place, Trip, User
+from app.models import Day, Expense, Place, Trip, User
 from app.schemas import TripDetailOut, TripIn, TripListItemOut, TripOut, TripPatch
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
@@ -25,12 +25,27 @@ def list_trips(
         .correlate(Trip)
         .scalar_subquery()
     )
+    # coalesce 不能省：SUM 在空集合上回 NULL，Pydantic 的 int 會拒收
+    total_cents = (
+        select(func.coalesce(func.sum(Expense.amount_cents), 0))
+        .where(Expense.trip_id == Trip.id)
+        .correlate(Trip)
+        .scalar_subquery()
+    )
     rows = db.execute(
-        select(Trip, day_count.label("day_count"), place_count.label("place_count"))
+        select(
+            Trip,
+            day_count.label("day_count"),
+            place_count.label("place_count"),
+            total_cents.label("total_cents"),
+        )
         .where(Trip.owner_id == user.id)
         .order_by(Trip.created_at.desc())
     ).all()
-    return [{**trip.__dict__, "day_count": dc, "place_count": pc} for trip, dc, pc in rows]
+    return [
+        {**trip.__dict__, "day_count": dc, "place_count": pc, "total_cents": tc}
+        for trip, dc, pc, tc in rows
+    ]
 
 
 @router.post("", status_code=201, response_model=TripOut)
