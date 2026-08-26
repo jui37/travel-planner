@@ -426,6 +426,8 @@ export interface components {
             paid_by: number;
             /** Participant Ids */
             participant_ids: number[];
+            /** Place Id */
+            place_id?: number | null;
             /** Title */
             title: string;
         };
@@ -441,6 +443,8 @@ export interface components {
             id: number;
             /** Paid By */
             paid_by: number;
+            /** Place Id */
+            place_id: number | null;
             /**
              * Splits
              * @default []
@@ -638,7 +642,7 @@ export interface components {
         };
         /**
          * TripListItemOut
-         * @description 列表頁專用。不把這兩個欄位加進 TripOut——它同時被 create/patch 與
+         * @description 列表頁專用。不把這些欄位加進 TripOut——它同時被 create/patch 與
          *     TripDetailOut 沿用，加了那些端點就會回傳假的 0。
          */
         TripListItemOut: {
@@ -657,6 +661,8 @@ export interface components {
             start_date: string | null;
             /** Title */
             title: string;
+            /** Total Cents */
+            total_cents: number;
         };
         /** TripOut */
         TripOut: {

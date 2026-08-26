@@ -62,11 +62,12 @@ class TripOut(BaseModel):
 
 
 class TripListItemOut(TripOut):
-    """列表頁專用。不把這兩個欄位加進 TripOut——它同時被 create/patch 與
+    """列表頁專用。不把這些欄位加進 TripOut——它同時被 create/patch 與
     TripDetailOut 沿用，加了那些端點就會回傳假的 0。"""
 
     day_count: int
     place_count: int
+    total_cents: int
 
 
 class ShareOut(BaseModel):
@@ -182,6 +183,9 @@ class ExpenseIn(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     amount_cents: int = Field(gt=0)
     day_id: int | None = None
+    # 與 day_id 互斥。兩個都不給＝未指定（機票、行前採買）。
+    # 互斥由 routers/expenses.py 擋（422），資料庫 CHECK 是第二道。
+    place_id: int | None = None
     paid_by: int
     # 至少一人——否則均分會除以零
     participant_ids: list[int] = Field(min_length=1)
@@ -202,6 +206,7 @@ class ExpenseOut(BaseModel):
     amount_cents: int
     currency: str
     day_id: int | None
+    place_id: int | None
     paid_by: int
     splits: list[SplitOut] = []
 

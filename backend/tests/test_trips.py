@@ -91,3 +91,27 @@ def test_list_query_count_does_not_grow_with_trips(
     assert with_six == with_two, (
         f"查詢次數隨行程數成長（2 筆 {with_two} 次 → 6 筆 {with_six} 次）＝N+1"
     )
+
+
+def test_list_includes_total_spend(auth_client: TestClient) -> None:
+    trip_id = auth_client.post("/api/trips", json={"title": "京都四日"}).json()["id"]
+    member = auth_client.post(
+        f"/api/trips/{trip_id}/members", json={"name": "Alice"}
+    ).json()["id"]
+    for amount in (12000, 40000):
+        auth_client.post(
+            f"/api/trips/{trip_id}/expenses",
+            json={
+                "title": "花費",
+                "amount_cents": amount,
+                "day_id": None,
+                "paid_by": member,
+                "participant_ids": [member],
+            },
+        )
+    auth_client.post("/api/trips", json={"title": "空行程"})
+
+    rows = {t["title"]: t for t in auth_client.get("/api/trips").json()}
+    assert rows["京都四日"]["total_cents"] == 52000
+    # 沒有花費時必須是 0 而不是 null——SUM 在空集合上回的是 NULL
+    assert rows["空行程"]["total_cents"] == 0
