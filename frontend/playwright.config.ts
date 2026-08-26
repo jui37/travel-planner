@@ -15,7 +15,22 @@ export default defineConfig({
     // 失敗時留下 trace，CI 紅掉可以下載回來一步一步看
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      // 觸控那支只在 mobile project 跑。沒有這行的話它會在沒有觸控能力的
+      // 桌面環境再跑一次而失敗
+      testIgnore: /touch\.spec\.ts/,
+    },
+    {
+      // Pixel 5 這個 device descriptor 底層就是 chromium，
+      // CI 的 `playwright install chromium` 已經涵蓋，不需要多裝瀏覽器
+      name: 'mobile',
+      use: { ...devices['Pixel 5'] },
+      testMatch: /touch\.spec\.ts/,
+    },
+  ],
   // 一個指令把整個棧帶起來：本機與 CI 共用同一份設定
   webServer: [
     {
