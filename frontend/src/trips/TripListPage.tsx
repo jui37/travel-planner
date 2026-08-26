@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../ui/Button'
+import { useConfirm } from '../ui/useConfirm'
 import { Field } from '../ui/Field'
 import { PageSpinner } from '../ui/Spinner'
 import { useCreateTrip, useDeleteTrip, useTrips } from './useTrips'
@@ -9,6 +10,7 @@ export function TripListPage() {
   const { data: trips, isPending, isError } = useTrips()
   const createTrip = useCreateTrip()
   const deleteTrip = useDeleteTrip()
+  const confirm = useConfirm()
   const [title, setTitle] = useState('')
   const [startDate, setStartDate] = useState('')
 
@@ -35,10 +37,13 @@ export function TripListPage() {
                 variant="ghost"
                 className="px-0 text-sm"
                 disabled={deleteTrip.isPending}
-                onClick={() => {
-                  if (confirm(`確定要刪除「${trip.title}」？裡面的天與地點會一起刪除。`)) {
-                    deleteTrip.mutate(trip.id)
-                  }
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `刪除「${trip.title}」？`,
+                    body: '裡面的天與地點會一起刪除。',
+                    confirmLabel: '確定刪除',
+                  })
+                  if (ok) deleteTrip.mutate(trip.id)
                 }}
               >
                 刪除

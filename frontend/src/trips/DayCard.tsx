@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
+import { useExpenseList } from '../expenses/useExpenses'
 import { dayLabel } from '../lib/date'
 import { Button } from '../ui/Button'
+import { useConfirm } from '../ui/useConfirm'
 import type { Day, TripDetail } from './useTrip'
 import { useDeleteDay, useUpdateDay } from './useDays'
 
@@ -27,6 +29,8 @@ export function DayCard({
   // 伺服器就永遠停在中間那個值，畫面卻顯示改回來的值。
   const lastSent = useRef(day.note ?? '')
   const [recording, setRecording] = useState(false)
+  const confirm = useConfirm()
+  const { data: expenses } = useExpenseList(trip.id)
 
   return (
     <section className="mb-12">
@@ -47,10 +51,27 @@ export function DayCard({
             variant="ghost"
             className="px-0 text-sm"
             disabled={deleteDay.isPending}
-            onClick={() => {
-              if (confirm(`刪除第 ${dayNumber} 天？裡面的地點也會一起刪除。`)) {
-                deleteDay.mutate(day.id)
-              }
+            onClick={async () => {
+              // 刪這天 → 裡面的地點 CASCADE 消失 → 掛在它們（與這天）上的花費
+              // 被 SET NULL 變成「未指定」。金額不會消失，但會換位置，所以要先
+              // 講清楚。原生 confirm() 做不到這種依資料而變的文案
+              const placeIds = new Set(day.places.map((place) => place.id))
+              const affected = (expenses ?? []).filter(
+                (expense) =>
+                  expense.day_id === day.id ||
+                  (expense.place_id !== null && placeIds.has(expense.place_id)),
+              ).length
+
+              const ok = await confirm({
+                title: `刪除第 ${dayNumber} 天？`,
+                body:
+                  `裡面的 ${day.places.length} 個地點會一起刪除。` +
+                  (affected > 0
+                    ? `\n掛在這一天的 ${affected} 筆花費會變成「未指定」，金額不會消失。`
+                    : ''),
+                confirmLabel: '確定刪除',
+              })
+              if (ok) deleteDay.mutate(day.id)
             }}
           >
             刪除這天

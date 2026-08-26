@@ -2,8 +2,10 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
+import { useExpenseList } from '../expenses/useExpenses'
 import { isSafeHttpUrl } from '../lib/url'
 import { Button } from '../ui/Button'
+import { useConfirm } from '../ui/useConfirm'
 import type { Place } from './useTrip'
 import { useDeletePlace, useUpdatePlace } from './usePlaces'
 
@@ -21,6 +23,8 @@ export function PlaceRow({
   const updatePlace = useUpdatePlace(tripId)
   const deletePlace = useDeletePlace(tripId)
   const [recording, setRecording] = useState(false)
+  const confirm = useConfirm()
+  const { data: expenses } = useExpenseList(tripId)
 
   // 記住「最後送出的值」而不是拿 props 比較（見 M6 的 onBlur 兩個坑）
   const lastSent = useRef<Record<string, string>>({})
@@ -115,7 +119,22 @@ export function PlaceRow({
           className="px-0 text-sm"
           aria-label={`刪除 ${place.name}`}
           disabled={deletePlace.isPending}
-          onClick={() => deletePlace.mutate(place.id)}
+          onClick={async () => {
+            // 沒有花費就直接刪，維持原本的順手。有花費才問——因為那些金額
+            // 會掉進「未指定」，位置變了而使用者不會知道為什麼
+            const attached = (expenses ?? []).filter(
+              (expense) => expense.place_id === place.id,
+            ).length
+            if (attached > 0) {
+              const ok = await confirm({
+                title: `刪除「${place.name}」？`,
+                body: `掛在這個地點的 ${attached} 筆花費會變成「未指定」，金額不會消失。`,
+                confirmLabel: '確定刪除',
+              })
+              if (!ok) return
+            }
+            deletePlace.mutate(place.id)
+          }}
         >
           刪除
         </Button>
