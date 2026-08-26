@@ -1,18 +1,21 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../ui/Button'
+import { EmptyState } from '../ui/EmptyState'
+import { useConfirm } from '../ui/useConfirm'
 import { Field } from '../ui/Field'
-import { PageSpinner } from '../ui/Spinner'
+import { TripListSkeleton } from '../ui/Skeleton'
 import { useCreateTrip, useDeleteTrip, useTrips } from './useTrips'
 
 export function TripListPage() {
   const { data: trips, isPending, isError } = useTrips()
   const createTrip = useCreateTrip()
   const deleteTrip = useDeleteTrip()
+  const confirm = useConfirm()
   const [title, setTitle] = useState('')
   const [startDate, setStartDate] = useState('')
 
-  if (isPending) return <PageSpinner />
+  if (isPending) return <TripListSkeleton />
   if (isError) return <p className="text-ink-soft">讀取失敗，請重新整理頁面</p>
 
   return (
@@ -20,7 +23,10 @@ export function TripListPage() {
       <h1 className="mb-10 font-display text-4xl tracking-tight">我的行程</h1>
 
       {trips.length === 0 ? (
-        <p className="mb-14 text-ink-soft">還沒有行程。從下面建立第一個吧。</p>
+        <EmptyState
+          title="還沒有任何行程"
+          hint="從下面的表單建立第一個。之後可以按天安排地點、拖拉排序、記帳分帳。"
+        />
       ) : (
         <ul className="mb-16">
           {trips.map((trip) => (
@@ -35,10 +41,13 @@ export function TripListPage() {
                 variant="ghost"
                 className="px-0 text-sm"
                 disabled={deleteTrip.isPending}
-                onClick={() => {
-                  if (confirm(`確定要刪除「${trip.title}」？裡面的天與地點會一起刪除。`)) {
-                    deleteTrip.mutate(trip.id)
-                  }
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `刪除「${trip.title}」？`,
+                    body: '裡面的天與地點會一起刪除。',
+                    confirmLabel: '確定刪除',
+                  })
+                  if (ok) deleteTrip.mutate(trip.id)
                 }}
               >
                 刪除

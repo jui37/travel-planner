@@ -5,6 +5,7 @@ import { useMe } from '../auth/useMe'
 import { resetIdentity } from '../lib/queryClient'
 import { Button } from './Button'
 import { SaveErrorBanner } from './SaveErrorBanner'
+import { SaveStatus } from './SaveStatus'
 
 export function AppShell() {
   const { data: me } = useMe()
@@ -23,6 +24,7 @@ export function AppShell() {
           Travel Planner
         </Link>
         <div className="flex items-baseline gap-4">
+          <SaveStatus />
           <span className="text-sm text-ink-soft">{me?.display_name}</span>
           <Button
             variant="ghost"

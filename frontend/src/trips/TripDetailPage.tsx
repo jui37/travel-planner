@@ -1,7 +1,7 @@
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { useExpenseList, useMembers, useSettlement } from '../expenses/useExpenses'
-import { PageSpinner } from '../ui/Spinner'
+import { TripDetailSkeleton } from '../ui/Skeleton'
 import { TripEditor } from './TripEditor'
 import { TripView } from './view/TripView'
 import { fromOwnerData } from './view/viewModel'
@@ -26,7 +26,7 @@ export function TripDetailPage() {
   // 只有「手上完全沒有資料」時才整頁換成錯誤畫面。
   // 背景重抓失敗也會設定 error，那時把已經看得到的行程整個丟掉太粗暴。
   if (!trip) {
-    if (isPending) return <PageSpinner />
+    if (isPending) return <TripDetailSkeleton />
     // 404 包含「別人的行程」——M5 拍板過不可與「不存在」區分
     const notFound = !validId || (error instanceof ApiError && error.status === 404)
     return (
@@ -41,7 +41,7 @@ export function TripDetailPage() {
 
   if (viewing) {
     // 四個 query 都到齊才組得出檢視模型
-    if (!members || !expenses || !settlement) return <PageSpinner />
+    if (!members || !expenses || !settlement) return <TripDetailSkeleton />
     return (
       <TripView
         data={fromOwnerData(trip, members, expenses, settlement)}

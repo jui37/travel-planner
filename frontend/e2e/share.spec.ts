@@ -23,8 +23,9 @@ test('分享連結讓未登入訪客看得到，停止分享後失效', async ({
   await expect(guestPage.getByRole('button', { name: '登出' })).toHaveCount(0)
 
   // 擁有者停止分享
-  page.once('dialog', (d) => void d.accept())
+  // 自訂對話框，不再是瀏覽器的原生 confirm，所以不需要 page.on('dialog')
   await page.getByRole('button', { name: '停止分享' }).click()
+  await page.getByRole('button', { name: '確定停止' }).click()
   await expect(page.getByRole('button', { name: '建立分享連結' })).toBeVisible()
 
   // 訪客重整 → 失效

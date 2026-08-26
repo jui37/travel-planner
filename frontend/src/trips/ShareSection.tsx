@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '../ui/Button'
+import { useConfirm } from '../ui/useConfirm'
 import type { TripDetail } from './useTrip'
 import { useCreateShare, useRevokeShare } from './useTrip'
 
@@ -7,6 +8,7 @@ export function ShareSection({ trip }: { trip: TripDetail }) {
   const createShare = useCreateShare(trip.id)
   const revokeShare = useRevokeShare(trip.id)
   const [copied, setCopied] = useState(false)
+  const confirm = useConfirm()
 
   if (!trip.share_slug) {
     return (
@@ -47,13 +49,16 @@ export function ShareSection({ trip }: { trip: TripDetail }) {
           variant="ghost"
           className="px-0 text-sm"
           disabled={revokeShare.isPending}
-          onClick={() => {
+          onClick={async () => {
             // 不可逆的操作配上輕描淡寫的文案，就是在設計陷阱
-            if (
-              confirm(
-                '停止分享後，現有的連結會永久失效。\n之後再開啟分享會產生一個全新的連結，舊連結不會恢復。\n\n確定要停止分享嗎？',
-              )
-            ) {
+            const ok = await confirm({
+              title: '確定要停止分享嗎？',
+              body: '停止分享後，現有的連結會永久失效。\n之後再開啟分享會產生一個全新的連結，舊連結不會恢復。',
+              // 確認鍵的字必須跟觸發它的按鈕不同：getByRole 的 name 預設是
+              // 子字串比對，一樣的話 E2E 會同時命中兩個而報 strict mode violation
+              confirmLabel: '確定停止',
+            })
+            if (ok) {
               revokeShare.mutate()
               setCopied(false)
             }
