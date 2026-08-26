@@ -131,3 +131,54 @@ def test_listing_expenses_has_no_n_plus_one(
     with_six = selects_when_listing()
 
     assert with_six == with_two, f"查詢次數隨支出數成長（2 筆 {with_two} 次 → 6 筆 {with_six} 次）"
+
+
+def _place_in(c: TestClient, trip_id: int) -> int:
+    """在這個行程裡開一天、放一個地點，回傳地點 id。"""
+    day_id = c.post(f"/api/trips/{trip_id}/days", json={}).json()["id"]
+    return c.post(f"/api/days/{day_id}/places", json={"name": "祇園"}).json()["id"]
+
+
+def test_expense_can_be_attached_to_a_place(auth_client: TestClient) -> None:
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    place_id = _place_in(auth_client, trip_id)
+
+    r = _post_expense(
+        auth_client, trip_id, place_id=place_id, paid_by=alice, participant_ids=[alice]
+    )
+    assert r.status_code == 201
+    assert r.json()["place_id"] == place_id
+    assert r.json()["day_id"] is None
+
+
+def test_expense_cannot_be_on_a_day_and_a_place_at_once(auth_client: TestClient) -> None:
+    """應用層先擋，回 422 並帶看得懂的訊息；資料庫的 CHECK 是第二道。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    day_id = auth_client.post(f"/api/trips/{trip_id}/days", json={}).json()["id"]
+    place_id = _place_in(auth_client, trip_id)
+
+    r = _post_expense(
+        auth_client,
+        trip_id,
+        day_id=day_id,
+        place_id=place_id,
+        paid_by=alice,
+        participant_ids=[alice],
+    )
+    assert r.status_code == 422
+
+
+def test_cannot_use_a_place_from_another_trip(auth_client: TestClient) -> None:
+    """不檢查的話，可以把別人行程的地點 id 塞進自己的花費。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    other_trip = auth_client.post("/api/trips", json={"title": "另一個"}).json()["id"]
+    outsider_place = _place_in(auth_client, other_trip)
+
+    r = _post_expense(
+        auth_client,
+        trip_id,
+        place_id=outsider_place,
+        paid_by=alice,
+        participant_ids=[alice],
+    )
+    assert r.status_code == 404

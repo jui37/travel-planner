@@ -126,6 +126,17 @@
             "title": "Participant Ids",
             "type": "array"
           },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
           "title": {
             "maxLength": 120,
             "minLength": 1,
@@ -171,6 +182,17 @@
             "title": "Paid By",
             "type": "integer"
           },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
           "splits": {
             "default": [],
             "items": {
@@ -190,6 +212,7 @@
           "amount_cents",
           "currency",
           "day_id",
+          "place_id",
           "paid_by"
         ],
         "title": "ExpenseOut",

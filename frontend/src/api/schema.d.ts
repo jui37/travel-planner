@@ -426,6 +426,8 @@ export interface components {
             paid_by: number;
             /** Participant Ids */
             participant_ids: number[];
+            /** Place Id */
+            place_id?: number | null;
             /** Title */
             title: string;
         };
@@ -441,6 +443,8 @@ export interface components {
             id: number;
             /** Paid By */
             paid_by: number;
+            /** Place Id */
+            place_id: number | null;
             /**
              * Splits
              * @default []

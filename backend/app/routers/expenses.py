@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_owned_expense, get_owned_member, get_owned_trip
-from app.models import Day, Expense, ExpenseSplit, Trip, TripMember
+from app.models import Day, Expense, ExpenseSplit, Place, Trip, TripMember
 from app.schemas import (
     ExpenseIn,
     ExpenseOut,
@@ -131,14 +131,32 @@ def create_expense(
     if data.paid_by not in members or not set(data.participant_ids) <= members:
         raise HTTPException(status_code=404, detail="Member not found")
 
+    if data.day_id is not None and data.place_id is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="一筆花費只能歸到某一天或某個地點，不能兩個都指定",
+        )
+
     if data.day_id is not None:
         day = db.scalar(select(Day).where(Day.id == data.day_id, Day.trip_id == trip.id))
         if day is None:
             raise HTTPException(status_code=404, detail="Day not found")
 
+    if data.place_id is not None:
+        # 兩層 join 回 trips，與 deps.get_owned_place 同形狀。不檢查的話，
+        # 可以把別人行程的地點 id 塞進自己的花費
+        place = db.scalar(
+            select(Place)
+            .join(Day, Place.day_id == Day.id)
+            .where(Place.id == data.place_id, Day.trip_id == trip.id)
+        )
+        if place is None:
+            raise HTTPException(status_code=404, detail="Place not found")
+
     expense = Expense(
         trip_id=trip.id,
         day_id=data.day_id,
+        place_id=data.place_id,
         title=data.title,
         amount_cents=data.amount_cents,
         currency="TWD",  # v1 固定；混幣別會讓結算靜默算錯
