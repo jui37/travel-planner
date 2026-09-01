@@ -57,7 +57,13 @@ def settlement_for(db: Session, trip_id: int) -> dict:
     names = {m.id: m.name for m in members}
     return {
         "balances": [
-            {"member_id": mid, "name": names[mid], "net_cents": balances.get(mid, 0)}
+            {
+                "member_id": mid,
+                "name": names[mid],
+                "paid_cents": paid.get(mid, 0),
+                "owed_cents": owed.get(mid, 0),
+                "net_cents": balances.get(mid, 0),
+            }
             for mid in sorted(names)
         ],
         "transfers": [

@@ -103,3 +103,81 @@ def test_others_settlement_is_invisible(
 ) -> None:
     trip_id, _ = _trip_with_members(auth_client, ("Alice",))
     assert other_client.get(f"/api/trips/{trip_id}/settlement").status_code == 404
+
+
+def test_balance_shows_what_each_member_paid_and_owed(auth_client: TestClient) -> None:
+    """Alice 付 600 兩人均分：Alice 付 600 分攤 300，Bob 付 0 分攤 300。"""
+    trip_id, (alice, bob) = _trip_with_members(auth_client, ("Alice", "Bob"))
+    auth_client.post(
+        f"/api/trips/{trip_id}/expenses",
+        json={
+            "title": "晚餐",
+            "amount_cents": 600,
+            "day_id": None,
+            "paid_by": alice,
+            "participant_ids": [alice, bob],
+        },
+    )
+
+    rows = {
+        b["member_id"]: b
+        for b in auth_client.get(f"/api/trips/{trip_id}/settlement").json()["balances"]
+    }
+    assert rows[alice]["paid_cents"] == 600
+    assert rows[alice]["owed_cents"] == 300
+    assert rows[bob]["paid_cents"] == 0
+    assert rows[bob]["owed_cents"] == 300
+
+
+def test_paid_minus_owed_equals_net_for_everyone(auth_client: TestClient) -> None:
+    """不變條件：每個人的 paid - owed 必須等於 net。
+
+    這條擋的是「回傳了但接錯欄位」。只驗單一數字的話，把 paid 跟 owed 接反了
+    測試照樣會綠——兩個都是正數，淨額只是變號而已。
+    """
+    trip_id, (alice, bob, carol) = _trip_with_members(auth_client, ("Alice", "Bob", "Carol"))
+    # 金額刻意選會產生餘數的（100 ÷ 3）與付款人各不相同的組合
+    for title, amount, payer, parts in [
+        ("門票", 100, alice, [alice, bob, carol]),
+        ("晚餐", 3200, bob, [alice, bob, carol]),
+        ("計程車", 280, carol, [alice, bob]),
+        ("請客", 600, alice, [bob, carol]),
+    ]:
+        auth_client.post(
+            f"/api/trips/{trip_id}/expenses",
+            json={
+                "title": title,
+                "amount_cents": amount,
+                "day_id": None,
+                "paid_by": payer,
+                "participant_ids": parts,
+            },
+        )
+
+    balances = auth_client.get(f"/api/trips/{trip_id}/settlement").json()["balances"]
+    for b in balances:
+        assert b["paid_cents"] - b["owed_cents"] == b["net_cents"], b
+
+
+def test_everyones_paid_adds_up_to_the_total_spend(auth_client: TestClient) -> None:
+    """不變條件：所有人 paid 的總和 == 這趟的總花費。
+
+    注意它跟上一條擋的是**不同的錯**：這條擋的是「有花費沒被算進去」。
+    它擋不到 paid/owed 接反——因為 owed 的總和剛好也等於總花費。
+    兩條都要有。
+    """
+    trip_id, (alice, bob) = _trip_with_members(auth_client, ("Alice", "Bob"))
+    for amount, payer in ((1200, alice), (4000, bob), (350, alice)):
+        auth_client.post(
+            f"/api/trips/{trip_id}/expenses",
+            json={
+                "title": "花費",
+                "amount_cents": amount,
+                "day_id": None,
+                "paid_by": payer,
+                "participant_ids": [alice, bob],
+            },
+        )
+
+    balances = auth_client.get(f"/api/trips/{trip_id}/settlement").json()["balances"]
+    assert sum(b["paid_cents"] for b in balances) == 1200 + 4000 + 350

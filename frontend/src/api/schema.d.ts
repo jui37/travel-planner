@@ -389,6 +389,10 @@ export interface components {
             name: string;
             /** Net Cents */
             net_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+            /** Paid Cents */
+            paid_cents: number;
         };
         /** DayIn */
         DayIn: {

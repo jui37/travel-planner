@@ -182,6 +182,12 @@ class ExpenseOut(BaseModel):
 class BalanceOut(BaseModel):
     member_id: int
     name: str
+    # 這個人實際付出去的
+    paid_cents: int
+    # 這個人該分攤的
+    owed_cents: int
+    # paid - owed。分開回傳三個而不是只給淨額，是為了讓看的人能自己驗算——
+    # 單獨一個淨額只能選擇相信它
     net_cents: int
 
 

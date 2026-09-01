@@ -49,12 +49,21 @@ export type ViewTransfer = {
   amountCents: number
 }
 
+export type ViewBalance = {
+  memberId: number
+  name: string
+  paidCents: number
+  owedCents: number
+  netCents: number
+}
+
 export type TripViewData = {
   title: string
   startDate: string | null
   days: ViewDay[]
   members: ViewMember[]
   expenses: ViewExpense[]
+  balances: ViewBalance[]
   transfers: ViewTransfer[]
 }
 
@@ -85,6 +94,14 @@ type ApiTransfer = {
   from_member_id: number
   to_member_id: number
   amount_cents: number
+}
+
+type ApiBalance = {
+  member_id: number
+  name: string
+  paid_cents: number
+  owed_cents: number
+  net_cents: number
 }
 
 function toViewDay(day: ApiDay): ViewDay {
@@ -119,6 +136,26 @@ function toViewTransfer(transfer: ApiTransfer): ViewTransfer {
   }
 }
 
+function toViewBalance(balance: ApiBalance): ViewBalance {
+  return {
+    memberId: balance.member_id,
+    name: balance.name,
+    paidCents: balance.paid_cents,
+    owedCents: balance.owed_cents,
+    netCents: balance.net_cents,
+  }
+}
+
+/** 編輯模式也要用這兩個轉換，才能跟檢視模式共用 grouping.ts 的純函式。
+ *  歸屬與小計的規則因此只存在一份，兩個模式的數字不可能對不上。 */
+export function toViewDays(days: ApiDay[]): ViewDay[] {
+  return days.map(toViewDay)
+}
+
+export function toViewExpenses(expenses: ApiExpense[]): ViewExpense[] {
+  return expenses.map(toViewExpense)
+}
+
 /** 登入端：四個 query 的結果組成檢視模型。 */
 export function fromOwnerData(
   trip: TripDetail,
@@ -132,6 +169,7 @@ export function fromOwnerData(
     days: trip.days.map(toViewDay),
     members: members.map((member) => ({ id: member.id, name: member.name })),
     expenses: expenses.map(toViewExpense),
+    balances: settlement.balances.map(toViewBalance),
     transfers: settlement.transfers.map(toViewTransfer),
   }
 }
@@ -144,6 +182,7 @@ export function fromSharedData(trip: SharedTrip): TripViewData {
     days: trip.days.map(toViewDay),
     members: trip.members.map((member) => ({ id: member.id, name: member.name })),
     expenses: trip.expenses.map(toViewExpense),
+    balances: trip.settlement.balances.map(toViewBalance),
     transfers: trip.settlement.transfers.map(toViewTransfer),
   }
 }

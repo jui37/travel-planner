@@ -14,11 +14,21 @@
           "net_cents": {
             "title": "Net Cents",
             "type": "integer"
+          },
+          "owed_cents": {
+            "title": "Owed Cents",
+            "type": "integer"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
           }
         },
         "required": [
           "member_id",
           "name",
+          "paid_cents",
+          "owed_cents",
           "net_cents"
         ],
         "title": "BalanceOut",
