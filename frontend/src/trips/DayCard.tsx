@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
-import { useExpenseList } from '../expenses/useExpenses'
+import { useDeleteExpense, useExpenseList } from '../expenses/useExpenses'
 import { dayLabel } from '../lib/date'
+import { formatCents } from '../lib/money'
 import { Button } from '../ui/Button'
 import { useConfirm } from '../ui/useConfirm'
 import type { Day, TripDetail } from './useTrip'
 import { useDeleteDay, useUpdateDay } from './useDays'
+import { dayTotal, groupExpenses } from './view/grouping'
+import { toViewDays, toViewExpenses } from './view/viewModel'
 
 export function DayCard({
   trip,
@@ -29,8 +32,23 @@ export function DayCard({
   // 伺服器就永遠停在中間那個值，畫面卻顯示改回來的值。
   const lastSent = useRef(day.note ?? '')
   const [recording, setRecording] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const noteRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (noteOpen) noteRef.current?.focus()
+  }, [noteOpen])
   const confirm = useConfirm()
   const { data: expenses } = useExpenseList(trip.id)
+  const deleteExpense = useDeleteExpense(trip.id)
+  // 只掛在「這一天」而沒有指定地點的花費
+  const dayExpenses = (expenses ?? []).filter((expense) => expense.day_id === day.id)
+
+  // 小計用檢視模式那套純函式算，不要在這裡重寫一次規則。
+  // 只餵這一天進去：掛在別天的花費會落到 unassigned，自然不會被算進來。
+  // 這也讓「地點被拖到別天，小計跟著換天」在編輯模式免費成立
+  const viewDay = toViewDays([day])[0]
+  const subtotalCents = dayTotal(viewDay, groupExpenses([viewDay], toViewExpenses(expenses ?? [])))
 
   return (
     <section className="mb-12">
@@ -81,19 +99,34 @@ export function DayCard({
 
       {/* 不設 key：綁在 day.note 上的話，每次儲存成功都會 remount，
           把使用者剛打到一半的下一輪輸入吃掉、焦點也會被踢走。
-          DayCard 本身在父層已經用 day.id 當 key，換天時整塊會重建。 */}
-      <input
-        aria-label={`第 ${dayNumber} 天的備註`}
-        defaultValue={day.note ?? ''}
-        placeholder="這天的備註…"
-        onBlur={(e) => {
-          const next = e.target.value.trim()
-          if (next === lastSent.current) return
-          lastSent.current = next
-          updateDay.mutate({ dayId: day.id, note: next || null })
-        }}
-        className="mb-4 min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
-      />
+          DayCard 本身在父層已經用 day.id 當 key，換天時整塊會重建。
+
+          備註是選填的，沒內容時只顯示一個連結 */}
+      {day.note || noteOpen ? (
+        <input
+          ref={noteRef}
+          aria-label={`第 ${dayNumber} 天的備註`}
+          defaultValue={day.note ?? ''}
+          placeholder="這天的備註…"
+          onBlur={(e) => {
+            const next = e.target.value.trim()
+            if (!next) setNoteOpen(false)
+            if (next === lastSent.current) return
+            lastSent.current = next
+            updateDay.mutate({ dayId: day.id, note: next || null })
+          }}
+          className="mb-4 min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
+        />
+      ) : (
+        <button
+          type="button"
+          aria-label={`為第 ${dayNumber} 天新增備註`}
+          onClick={() => setNoteOpen(true)}
+          className="mb-4 block min-h-11 text-xs text-ink-soft hover:text-ink"
+        >
+          ＋ 備註
+        </button>
+      )}
 
       {recording && (
         <QuickExpenseForm
@@ -104,6 +137,33 @@ export function DayCard({
       )}
 
       {children}
+
+      {dayExpenses.map((expense) => (
+        <div
+          key={expense.id}
+          className="flex items-baseline gap-3 border-b border-rule py-2 text-sm text-ink-soft"
+        >
+          {/* 序號欄留空——這一格的空白就是「這筆花費屬於一整天」的意思 */}
+          <span className="w-6 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{expense.title}</span>
+          <span className="shrink-0 tabular-nums">{formatCents(expense.amount_cents)}</span>
+          <Button
+            variant="ghost"
+            className="px-0 text-sm"
+            aria-label={`刪除花費 ${expense.title}`}
+            disabled={deleteExpense.isPending}
+            onClick={() => deleteExpense.mutate(expense.id)}
+          >
+            ×
+          </Button>
+        </div>
+      ))}
+
+      {subtotalCents > 0 && (
+        <p className="mt-2 text-right text-sm text-ink-soft">
+          小計 <span className="tabular-nums">{formatCents(subtotalCents)}</span>
+        </p>
+      )}
     </section>
   )
 }
