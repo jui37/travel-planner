@@ -44,3 +44,38 @@ test('記帳頁的兩個表單預設都是收合的', async ({ page }) => {
   await expect(page.getByRole('button', { name: '新增', exact: true })).toHaveCount(1)
   await expect(page.getByRole('button', { name: '記一筆', exact: true })).toHaveCount(1)
 })
+
+test('刪除鍵平常是灰的，滑上去才變紅', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['祇園'])
+
+  const del = page.getByRole('button', { name: '刪除 祇園' })
+  const colorOf = () => del.evaluate((el) => getComputedStyle(el).color)
+
+  // ink-soft #78716c。平常安靜——一個畫面有六七個刪除鍵，
+  // 全部常駐紅的話眼睛第一個看到的會是所有的破壞性操作
+  expect(await colorOf()).toBe('rgb(120, 113, 108)')
+
+  await del.hover()
+  // danger #a3241c。警示出現在「即將按下去」的那一刻。
+  //
+  // 用 expect.poll 而不是立刻讀：Button 有 transition，顏色是漸變的，
+  // hover 之後馬上讀到的會是動畫中間值（實測是 rgb(120,112,107)，
+  // 跟起點只差 1）。等的是「顏色變成這個值」這個條件，達成就立刻往下走
+  await expect.poll(() => colorOf()).toBe('rgb(163, 36, 28)')
+})
+
+test('確認對話框的確認鍵是紅底', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['祇園'])
+  await page.getByRole('link', { name: '← 回到行程列表' }).click()
+
+  await page.getByRole('button', { name: '刪除', exact: true }).click()
+  const confirmButton = page.getByRole('button', { name: '確定刪除' })
+  await expect(confirmButton).toBeVisible()
+
+  // 不可逆的那一步，常駐紅
+  expect(await confirmButton.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    'rgb(163, 36, 28)',
+  )
+})
