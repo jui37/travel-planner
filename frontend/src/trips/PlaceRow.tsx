@@ -2,7 +2,8 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useEffect, useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
-import { useExpenseList } from '../expenses/useExpenses'
+import { useDeleteExpense, useExpenseList } from '../expenses/useExpenses'
+import { formatCents } from '../lib/money'
 import { isSafeHttpUrl } from '../lib/url'
 import { Button } from '../ui/Button'
 import { useConfirm } from '../ui/useConfirm'
@@ -32,6 +33,9 @@ export function PlaceRow({
   }, [noteOpen])
   const confirm = useConfirm()
   const { data: expenses } = useExpenseList(tripId)
+  const deleteExpense = useDeleteExpense(tripId)
+  // 掛在這個地點上的花費。刪除確認的筆數也用同一份，不要算兩次
+  const attached = (expenses ?? []).filter((expense) => expense.place_id === place.id)
 
   // 記住「最後送出的值」而不是拿 props 比較（見 M6 的 onBlur 兩個坑）
   const lastSent = useRef<Record<string, string>>({})
@@ -119,6 +123,27 @@ export function PlaceRow({
             在 Google Maps 開啟
           </a>
         )}
+        {attached.map((expense) => (
+          <div
+            key={expense.id}
+            className="mt-1 flex items-baseline gap-3 pl-4 text-sm text-ink-soft"
+          >
+            <span className="min-w-0 flex-1 break-words">{expense.title}</span>
+            <span className="shrink-0 tabular-nums">{formatCents(expense.amount_cents)}</span>
+            {/* 不彈確認對話框：花費是葉節點、金額就在旁邊、重記很便宜。
+                與 /expenses 頁的行為一致 */}
+            <Button
+              variant="ghost"
+              className="px-0 text-sm"
+              aria-label={`刪除花費 ${expense.title}`}
+              disabled={deleteExpense.isPending}
+              onClick={() => deleteExpense.mutate(expense.id)}
+            >
+              ×
+            </Button>
+          </div>
+        ))}
+
         {recording && (
           <QuickExpenseForm
             tripId={tripId}
@@ -145,13 +170,10 @@ export function PlaceRow({
           onClick={async () => {
             // 沒有花費就直接刪，維持原本的順手。有花費才問——因為那些金額
             // 會掉進「未指定」，位置變了而使用者不會知道為什麼
-            const attached = (expenses ?? []).filter(
-              (expense) => expense.place_id === place.id,
-            ).length
-            if (attached > 0) {
+            if (attached.length > 0) {
               const ok = await confirm({
                 title: `刪除「${place.name}」？`,
-                body: `掛在這個地點的 ${attached} 筆花費會變成「未指定」，金額不會消失。`,
+                body: `掛在這個地點的 ${attached.length} 筆花費會變成「未指定」，金額不會消失。`,
                 confirmLabel: '確定刪除',
               })
               if (!ok) return
