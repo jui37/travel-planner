@@ -136,12 +136,20 @@ export async function addExpenseViaExpensePage(
   await page.getByRole('link', { name: '記帳分帳 →' }).click()
   await expect(page.getByRole('heading', { name: '記帳分帳' })).toBeVisible()
 
+  // 成員表單預設收合；成功後不收合，所以迴圈前開一次就好。
+  // 不要用 isVisible() 判斷要不要開——成員還在載入時按鈕不存在，
+  // isVisible() 會回 false 而跳過點擊，接著 fill 就等到逾時。
+  // click() 本身會自動等待元素出現，這裡不需要自己判斷
+  await page.getByRole('button', { name: '＋ 新增成員' }).click()
+
   for (const name of opts.members) {
     await page.getByLabel('新增成員名稱').fill(name)
-    await page.getByRole('button', { name: '＋ 新增成員' }).click()
+    // exact 不能省：不加的話「新增」會命中「＋ 新增成員」與「＋ 新增花費」
+    await page.getByRole('button', { name: '新增', exact: true }).click()
     await expect(page.getByRole('button', { name: `刪除 ${name}` })).toBeVisible()
   }
 
+  await page.getByRole('button', { name: '＋ 新增花費' }).click()
   await page.getByLabel('花費項目').fill(opts.title)
   await page.getByLabel('金額').fill(opts.amount)
   await page.getByLabel('誰付的').selectOption({ label: opts.members[0] })

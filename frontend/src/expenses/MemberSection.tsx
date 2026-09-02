@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ApiError } from '../api/client'
+import { AddPanel } from '../ui/AddPanel'
 import { Button } from '../ui/Button'
 import { useCreateMember, useDeleteMember, useMembers } from './useExpenses'
 
@@ -8,6 +9,13 @@ export function MemberSection({ tripId }: { tripId: number }) {
   const createMember = useCreateMember(tripId)
   const deleteMember = useDeleteMember(tripId)
   const [name, setName] = useState('')
+  const [adding, setAdding] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
+
+  function close() {
+    setAdding(false)
+    setName('')
+  }
 
   // 後端在成員有金錢記錄時回 409（資料庫層是 CASCADE，擋不住，見 models.py）
   const blocked = deleteMember.error instanceof ApiError && deleteMember.error.status === 409
@@ -43,26 +51,50 @@ export function MemberSection({ tripId }: { tripId: number }) {
         </p>
       )}
 
-      <form
-        className="flex flex-wrap items-center gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          createMember.mutate(name.trim(), { onSuccess: () => setName('') })
-        }}
-      >
-        <input
-          required
-          maxLength={50}
-          aria-label="新增成員名稱"
-          placeholder="成員名稱"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="min-h-11 flex-1 border-b border-rule bg-transparent outline-none focus:border-accent"
-        />
-        <Button type="submit" variant="ghost" disabled={createMember.isPending}>
+      {adding ? (
+        <AddPanel onCancel={close}>
+          <form
+            className="flex flex-wrap items-center gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              createMember.mutate(name.trim(), {
+                onSuccess: () => {
+                  setName('')
+                  // 成功後不收合，焦點回到第一欄——一次要加三四個成員很常見
+                  nameRef.current?.focus()
+                },
+              })
+            }}
+          >
+            <input
+              ref={nameRef}
+              required
+              maxLength={50}
+              aria-label="新增成員名稱"
+              placeholder="成員名稱"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="min-h-11 flex-1 border-b border-rule bg-transparent outline-none focus:border-accent"
+            />
+            {/* 送出鍵叫「新增」而不是「＋ 新增成員」：跟觸發鍵撞名的話，
+                getByRole 的子字串比對會同時命中兩個（spec §6.1.1） */}
+            <Button type="submit" disabled={createMember.isPending}>
+              新增
+            </Button>
+            <Button type="button" variant="ghost" onClick={close}>
+              取消
+            </Button>
+          </form>
+        </AddPanel>
+      ) : (
+        <Button
+          variant="ghost"
+          className="border border-rule px-4"
+          onClick={() => setAdding(true)}
+        >
           ＋ 新增成員
         </Button>
-      </form>
+      )}
     </section>
   )
 }
