@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
 import { useExpenseList } from '../expenses/useExpenses'
 import { dayLabel } from '../lib/date'
@@ -29,6 +29,12 @@ export function DayCard({
   // 伺服器就永遠停在中間那個值，畫面卻顯示改回來的值。
   const lastSent = useRef(day.note ?? '')
   const [recording, setRecording] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const noteRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (noteOpen) noteRef.current?.focus()
+  }, [noteOpen])
   const confirm = useConfirm()
   const { data: expenses } = useExpenseList(trip.id)
 
@@ -81,19 +87,34 @@ export function DayCard({
 
       {/* 不設 key：綁在 day.note 上的話，每次儲存成功都會 remount，
           把使用者剛打到一半的下一輪輸入吃掉、焦點也會被踢走。
-          DayCard 本身在父層已經用 day.id 當 key，換天時整塊會重建。 */}
-      <input
-        aria-label={`第 ${dayNumber} 天的備註`}
-        defaultValue={day.note ?? ''}
-        placeholder="這天的備註…"
-        onBlur={(e) => {
-          const next = e.target.value.trim()
-          if (next === lastSent.current) return
-          lastSent.current = next
-          updateDay.mutate({ dayId: day.id, note: next || null })
-        }}
-        className="mb-4 min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
-      />
+          DayCard 本身在父層已經用 day.id 當 key，換天時整塊會重建。
+
+          備註是選填的，沒內容時只顯示一個連結 */}
+      {day.note || noteOpen ? (
+        <input
+          ref={noteRef}
+          aria-label={`第 ${dayNumber} 天的備註`}
+          defaultValue={day.note ?? ''}
+          placeholder="這天的備註…"
+          onBlur={(e) => {
+            const next = e.target.value.trim()
+            if (!next) setNoteOpen(false)
+            if (next === lastSent.current) return
+            lastSent.current = next
+            updateDay.mutate({ dayId: day.id, note: next || null })
+          }}
+          className="mb-4 min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
+        />
+      ) : (
+        <button
+          type="button"
+          aria-label={`為第 ${dayNumber} 天新增備註`}
+          onClick={() => setNoteOpen(true)}
+          className="mb-4 block min-h-11 text-xs text-ink-soft hover:text-ink"
+        >
+          ＋ 備註
+        </button>
+      )}
 
       {recording && (
         <QuickExpenseForm

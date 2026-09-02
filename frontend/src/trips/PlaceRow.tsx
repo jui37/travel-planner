@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
 import { useExpenseList } from '../expenses/useExpenses'
 import { isSafeHttpUrl } from '../lib/url'
@@ -23,6 +23,13 @@ export function PlaceRow({
   const updatePlace = useUpdatePlace(tripId)
   const deletePlace = useDeletePlace(tripId)
   const [recording, setRecording] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const noteRef = useRef<HTMLInputElement>(null)
+
+  // 展開之後才 focus。setState 當下輸入框還不存在，所以要等這一輪 render 提交
+  useEffect(() => {
+    if (noteOpen) noteRef.current?.focus()
+  }, [noteOpen])
   const confirm = useConfirm()
   const { data: expenses } = useExpenseList(tripId)
 
@@ -74,18 +81,34 @@ export function PlaceRow({
           }}
           className="min-h-11 w-full border-b border-transparent bg-transparent outline-none focus:border-accent focus:text-accent"
         />
-        <input
-          aria-label={`「${place.name}」的備註`}
-          defaultValue={place.note ?? ''}
-          placeholder="備註…"
-          onBlur={(e) => {
-            const next = e.target.value.trim()
-            if (next === sentValue(`${place.id}:note`, place.note ?? '')) return
-            lastSent.current[`${place.id}:note`] = next
-            updatePlace.mutate({ placeId: place.id, note: next || null })
-          }}
-          className="min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
-        />
+        {/* 備註是選填的。有內容時這個 input 因為 border-transparent bg-transparent
+            本來就渲染成一行純文字，所以不需要再多做一個唯讀狀態 */}
+        {place.note || noteOpen ? (
+          <input
+            ref={noteRef}
+            aria-label={`「${place.name}」的備註`}
+            defaultValue={place.note ?? ''}
+            placeholder="備註…"
+            onBlur={(e) => {
+              const next = e.target.value.trim()
+              // 清空並離開就收回成連結，不留一個空欄位在那裡
+              if (!next) setNoteOpen(false)
+              if (next === sentValue(`${place.id}:note`, place.note ?? '')) return
+              lastSent.current[`${place.id}:note`] = next
+              updatePlace.mutate({ placeId: place.id, note: next || null })
+            }}
+            className="min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
+          />
+        ) : (
+          <button
+            type="button"
+            aria-label={`為「${place.name}」新增備註`}
+            onClick={() => setNoteOpen(true)}
+            className="min-h-11 text-xs text-ink-soft hover:text-ink"
+          >
+            ＋ 備註
+          </button>
+        )}
         {isSafeHttpUrl(place.gmaps_url) && (
           <a
             href={place.gmaps_url ?? undefined}
