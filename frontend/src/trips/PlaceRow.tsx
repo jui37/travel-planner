@@ -133,7 +133,7 @@ export function PlaceRow({
             {/* 不彈確認對話框：花費是葉節點、金額就在旁邊、重記很便宜。
                 與 /expenses 頁的行為一致 */}
             <Button
-              variant="ghost"
+              variant="danger"
               className="px-0 text-sm"
               aria-label={`刪除花費 ${expense.title}`}
               disabled={deleteExpense.isPending}
@@ -163,7 +163,7 @@ export function PlaceRow({
           記一筆
         </Button>
         <Button
-          variant="ghost"
+          variant="danger"
           className="px-0 text-sm"
           aria-label={`刪除 ${place.name}`}
           disabled={deletePlace.isPending}

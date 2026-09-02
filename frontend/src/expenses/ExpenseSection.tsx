@@ -53,7 +53,7 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
               </p>
             </div>
             <Button
-              variant="ghost"
+              variant="danger"
               className="px-0 text-sm"
               aria-label={`刪除 ${expense.title}`}
               disabled={deleteExpense.isPending}

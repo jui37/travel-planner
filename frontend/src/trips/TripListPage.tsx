@@ -38,7 +38,7 @@ export function TripListPage() {
                 </span>
               </Link>
               <Button
-                variant="ghost"
+                variant="danger"
                 className="px-0 text-sm"
                 disabled={deleteTrip.isPending}
                 onClick={async () => {

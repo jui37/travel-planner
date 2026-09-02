@@ -66,7 +66,7 @@ export function DayCard({
             記一筆
           </Button>
           <Button
-            variant="ghost"
+            variant="danger"
             className="px-0 text-sm"
             disabled={deleteDay.isPending}
             onClick={async () => {
@@ -148,7 +148,7 @@ export function DayCard({
           <span className="min-w-0 flex-1 break-words">{expense.title}</span>
           <span className="shrink-0 tabular-nums">{formatCents(expense.amount_cents)}</span>
           <Button
-            variant="ghost"
+            variant="danger"
             className="px-0 text-sm"
             aria-label={`刪除花費 ${expense.title}`}
             disabled={deleteExpense.isPending}

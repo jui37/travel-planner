@@ -33,7 +33,7 @@ export function MemberSection({ tripId }: { tripId: number }) {
           <li key={member.id} className="flex items-center gap-3 border-b border-rule py-3">
             <span className="flex-1">{member.name}</span>
             <Button
-              variant="ghost"
+              variant="danger"
               className="px-0 text-sm"
               aria-label={`刪除 ${member.name}`}
               disabled={deleteMember.isPending}

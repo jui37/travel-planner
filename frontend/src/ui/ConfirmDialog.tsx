@@ -38,7 +38,11 @@ export function ConfirmDialog({
         <Button variant="ghost" onClick={onCancel}>
           取消
         </Button>
-        <Button onClick={onConfirm}>{options.confirmLabel ?? '確定'}</Button>
+        {/* 目前四個呼叫端全是破壞性或不可逆的動作，所以不需要再加一個
+            「這次要不要紅」的參數——多一個參數就多一個會傳錯的地方 */}
+        <Button variant="dangerSolid" onClick={onConfirm}>
+          {options.confirmLabel ?? '確定'}
+        </Button>
       </div>
     </dialog>
   )
