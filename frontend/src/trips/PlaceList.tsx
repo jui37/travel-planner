@@ -105,7 +105,11 @@ export function PlaceList({ tripId, day }: { tripId: number; day: Day }) {
           </form>
         </AddPanel>
       ) : (
-        <Button variant="ghost" className="mt-4 px-0 text-sm" onClick={() => setAdding(true)}>
+        <Button
+          variant="ghost"
+          className="mt-4 border border-rule px-4"
+          onClick={() => setAdding(true)}
+        >
           ＋ 新增地點
         </Button>
       )}

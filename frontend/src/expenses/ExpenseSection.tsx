@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { dayLabel } from '../lib/date'
 import { formatCents, toCents } from '../lib/money'
 import { useTrip } from '../trips/useTrip'
+import { AddPanel } from '../ui/AddPanel'
 import { Button } from '../ui/Button'
 import { useCreateExpense, useDeleteExpense, useExpenseList, type Member } from './useExpenses'
 
@@ -17,6 +18,16 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
   // 值的形狀是 '' | `day:${id}` | `place:${id}`——用單一字串表達三種歸屬，
   // 因為 <select> 的 value 本來就只能是字串
   const [attachment, setAttachment] = useState('')
+  const [adding, setAdding] = useState(false)
+  const titleRef = useRef<HTMLInputElement>(null)
+
+  function close() {
+    setAdding(false)
+    setTitle('')
+    setAmount('')
+    setParticipants([])
+    setAttachment('')
+  }
 
   const nameOf = (id: number) => members.find((m) => m.id === id)?.name ?? '（已刪除）'
 
@@ -54,9 +65,11 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
         ))}
       </ul>
 
-      <form
-        className="border-t border-rule pt-4"
-        onSubmit={(e) => {
+      {adding ? (
+        <AddPanel onCancel={close}>
+          {/* 原本的 border-t border-rule pt-4 拿掉——白底虛線框本身已經是分隔了 */}
+          <form
+            onSubmit={(e) => {
           e.preventDefault()
           if (paidBy === '' || participants.length === 0) return
           const [kind, id] = attachment.split(':')
@@ -75,6 +88,8 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
                 setAmount('')
                 setParticipants([])
                 setAttachment('')
+                // 成功後不收合，焦點回到第一欄
+                titleRef.current?.focus()
               },
             },
           )
@@ -82,6 +97,7 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
       >
         <div className="mb-4 flex flex-wrap gap-3">
           <input
+            ref={titleRef}
             required
             maxLength={120}
             aria-label="花費項目"
@@ -167,15 +183,30 @@ export function ExpenseSection({ tripId, members }: { tripId: number; members: M
           </div>
         </fieldset>
 
-        <Button type="submit" disabled={createExpense.isPending || participants.length === 0}>
-          {createExpense.isPending ? '記錄中…' : '記一筆'}
-        </Button>
+        <div className="flex gap-3">
+          <Button type="submit" disabled={createExpense.isPending || participants.length === 0}>
+            {createExpense.isPending ? '記錄中…' : '記一筆'}
+          </Button>
+          <Button type="button" variant="ghost" onClick={close}>
+            取消
+          </Button>
+        </div>
         {createExpense.isError && (
           <p role="alert" className="mt-3 text-sm text-accent">
             記錄失敗，請確認欄位後再試一次
           </p>
         )}
-      </form>
+          </form>
+        </AddPanel>
+      ) : (
+        <Button
+          variant="ghost"
+          className="border border-rule px-4"
+          onClick={() => setAdding(true)}
+        >
+          ＋ 新增花費
+        </Button>
+      )}
     </section>
   )
 }

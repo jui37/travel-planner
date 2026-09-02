@@ -18,18 +18,21 @@ test('記一筆支出後，結算金額正確', async ({ page }) => {
   await page.getByRole('link', { name: '記帳分帳 →' }).click()
   await expect(page.getByRole('heading', { name: '記帳分帳' })).toBeVisible()
 
+  // 兩個表單預設收合，成功後不收合，所以各開一次就好
+  await page.getByRole('button', { name: '＋ 新增成員' }).click()
   for (const name of ['Alice', 'Bob']) {
     await page.getByLabel('新增成員名稱').fill(name)
-    await page.getByRole('button', { name: '＋ 新增成員' }).click()
+    await page.getByRole('button', { name: '新增', exact: true }).click()
     await expect(page.getByRole('button', { name: `刪除 ${name}` })).toBeVisible()
   }
 
+  await page.getByRole('button', { name: '＋ 新增花費' }).click()
   await page.getByLabel('花費項目').fill('晚餐')
   await page.getByLabel('金額').fill('600')
   await page.getByLabel('誰付的').selectOption({ label: 'Alice' })
   await page.getByRole('checkbox').first().check()
   await page.getByRole('checkbox').nth(1).check()
-  await page.getByRole('button', { name: '記一筆' }).click()
+  await page.getByRole('button', { name: '記一筆', exact: true }).click()
 
   // Alice 付 600、兩人均分 → Alice 應收 300、Bob 應付 300
   await expect(page.getByText('應收 300')).toBeVisible()
