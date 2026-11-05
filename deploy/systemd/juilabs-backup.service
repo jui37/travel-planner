@@ -1,0 +1,11 @@
+[Unit]
+Description=juilabs：每日加密備份資料庫並上傳 R2
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/juilabs/deploy
+ExecStart=/opt/juilabs/deploy/scripts/backup.sh
