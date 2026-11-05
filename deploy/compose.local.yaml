@@ -1,0 +1,8 @@
+# 只給本機驗證用：docker compose -f compose.yaml -f compose.local.yaml ...
+# 不起 Caddy（本機沒有 Origin 憑證），後端直接開在 127.0.0.1:8080。
+services:
+  caddy:
+    profiles: ["server-only"]
+  travel-api:
+    ports:
+      - "127.0.0.1:8080:8080"
