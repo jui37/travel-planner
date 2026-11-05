@@ -1,0 +1,12 @@
+[Unit]
+Description=juilabs：檢查 GHCR 有沒有新版本，有就更新
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# 用 ubuntu（docker 群組）而不是 root 執行；GHCR 的登入資訊在 ~ubuntu/.docker/config.json
+User=ubuntu
+WorkingDirectory=/opt/juilabs/deploy
+ExecStart=/opt/juilabs/deploy/scripts/pull.sh
