@@ -24,7 +24,7 @@ AWS Backup：每天對 EBS 拍快照，保留 7 天
 |---|---|
 | `compose.yaml` | 正式環境的服務 |
 | `compose.local.yaml` | 本機驗證用覆寫（不起 Caddy，後端開在 127.0.0.1:8080） |
-| `Caddyfile` | Cloudflare IP 範圍、憑證、各專案的網址 |
+| `caddy/Caddyfile` | Cloudflare IP 範圍、憑證、各專案的網址（掛整個 `caddy/` 目錄，見第 3 節） |
 | `.env.example` → `.env` | 資料庫密碼、image、備份設定（**不進 git**） |
 | `.env.travel.example` → `.env.travel` | travel 後端設定（**不進 git**） |
 | `db/create-project.sql` | 建立一個專案的角色＋資料庫 |
@@ -49,7 +49,7 @@ AWS Backup：每天對 EBS 拍快照，保留 7 天
 
 1. 確認 region 是 **Sydney (ap-southeast-2)**。
 2. 建 key pair（ED25519），`.pem` 放 `~/.ssh/`、`chmod 400`。
-3. 安全群組 `juilabs-web`：入站 443／TCP，每個 Cloudflare IPv4 範圍一條（清單同 `Caddyfile`）。`juilabs-ssh`：入站 22／TCP，來源「我的 IP」。出站預設全開。
+3. 安全群組 `juilabs-web`：入站 443／TCP，每個 Cloudflare IPv4 範圍一條（清單同 `caddy/Caddyfile`）。`juilabs-ssh`：入站 22／TCP，來源「我的 IP」。出站預設全開。
 4. Launch：Ubuntu Server 24.04 LTS **64-bit (Arm)**、`t4g.small`、上面的 key pair 與兩個安全群組、gp3 **20GB**、開 **termination protection**。
 5. 配 Elastic IP 並關聯到這台機器。
 6. 檢查：`ssh -i ~/.ssh/<key>.pem ubuntu@<EIP>` 登得進去；`curl -m 5 -k https://<EIP>` 與 `nc -vz -w 5 <EIP> 5432` 都**逾時**。
@@ -106,27 +106,42 @@ sudo systemctl start juilabs-backup && journalctl -u juilabs-backup -n 5   # R2 
 
 ## 3. 套用設定變更
 
-自動部署**只更新後端 image**；這個目錄的設定改了要手動套用：
+自動部署**只更新各專案的後端 image**（`*-api`、`*-migrate`）；這個目錄的設定改了要手動套用：
 
 ```bash
 cd /opt/juilabs && git pull
 cd deploy && docker compose up -d
+# 有改 caddy/Caddyfile：up -d 不會重建 caddy（compose 只看設定、不看掛進去的檔案內容），要 reload
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 # 有改 systemd/ 才需要：
 sudo cp systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload
 ```
 
+設定檔一律以**目錄**掛進容器（`./caddy`、`./db`）。不要改回單一檔案掛載：`git pull` 換檔會換 inode，Linux 上單一檔案的 bind mount 會一直指著舊檔。
+
+### 平台 image 手動更新（caddy、postgres）
+
+它們重啟會影響所有專案，所以不自動更新。建議每季（和第 5 節一起）在有人看著時做，**避開 18:00 UTC 的備份**：
+
+```bash
+cd /opt/juilabs/deploy
+docker compose pull caddy db && docker compose up -d caddy db
+docker compose ps -a && curl -s https://travel-api.juilabs.dev/api/health
+```
+Postgres 換主版本（例如 17 → 18）不能這樣做，資料目錄不相容，要用 `pg_dump` 搬。
+
 ## 4. 新增一個專案（以 `foo` 為例）
 
-1. 建資料庫：`docker compose exec -T db psql -U postgres -v name=foo -v password=<openssl rand -hex 32> -f /create-project.sql`
+1. 建資料庫：`docker compose exec -T db psql -U postgres -v name=foo -v password=<openssl rand -hex 32> -f /juilabs-db/create-project.sql`
 2. `compose.yaml` 加 `foo-migrate`（**名稱必須以 `-migrate` 結尾**，`pull.sh` 靠這個先單獨跑 migration）與 `foo-api`，照 travel 的寫法。
-3. `Caddyfile` 加 `foo-api.juilabs.dev { tls ...; reverse_proxy foo-api:<port> }`（Origin 憑證是 `*.juilabs.dev`，不用另外申請）。
+3. `caddy/Caddyfile` 加 `foo-api.juilabs.dev { tls ...; reverse_proxy foo-api:<port> }`（Origin 憑證是 `*.juilabs.dev`，不用另外申請），套用時要 reload（第 3 節）。
 4. `.env` 的 `BACKUP_DATABASES` 加上 `foo`。
 5. Cloudflare DNS：`foo-api` 指向 EIP（橘雲）；前端照 2.4。
 6. 照第 3 節套用。
 
 ## 5. Cloudflare IP 範圍
 
-每季跑一次 `scripts/check-cloudflare-ips.sh`。不一致時**同時**改 `Caddyfile` 與安全群組 `juilabs-web`。
+每季跑一次 `scripts/check-cloudflare-ips.sh`。不一致時**同時**改 `caddy/Caddyfile`（改完 reload，第 3 節）與安全群組 `juilabs-web`。
 
 ## 6. 備份與還原
 

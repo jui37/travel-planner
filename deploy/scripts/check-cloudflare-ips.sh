@@ -14,7 +14,7 @@ published=$(
   } | grep -v '^$' | sort
 )
 configured=$(
-  grep -E '^[[:space:]]*trusted_proxies static' Caddyfile |
+  grep -E '^[[:space:]]*trusted_proxies static' caddy/Caddyfile |
     sed -E 's/.*trusted_proxies static//' | tr -s ' \t' '\n' | grep -v '^$' | sort
 )
 

@@ -24,8 +24,10 @@ services:
     # 只開 443；安全群組再把來源限制成 Cloudflare 的 IP 範圍
     ports:
       - "443:443"
+    # 設定檔一律掛「目錄」不掛單一檔案：git pull 換檔會換 inode，
+    # Linux 上單一檔案的 bind mount 會一直指著舊檔，容器看不到新內容
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/etc/caddy:ro
       - ./certs:/certs:ro
       - caddy_data:/data
       - caddy_config:/config
@@ -42,7 +44,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
-      - ./db/create-project.sql:/create-project.sql:ro
+      - ./db:/juilabs-db:ro
     healthcheck:
       # 一定要走 TCP：第一次初始化時，entrypoint 會先起一個只聽 unix socket 的暫時 server 跑 init 腳本，
       # 走 socket 的 pg_isready 會在這段期間誤報健康，travel-migrate 就會太早連線而失敗
