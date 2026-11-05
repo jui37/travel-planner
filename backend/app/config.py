@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     # 預設 1（Cloud Run）。本機沒有 X-Forwarded-For 標頭，會自動退回連線來源，
     # 所以預設 1 在兩種環境都正確。詳見 app/ratelimit.py 的 client_ip()。
     trusted_proxy_hops: int = 1
+    # 正式 image 在 build 時注入 commit sha（Dockerfile 的 APP_VERSION），
+    # CI 的 verify-deploy 靠 /api/health 回傳的這個值確認線上真的換成新版。
+    app_version: str = "dev"
 
     @property
     def cors_origin_list(self) -> list[str]:

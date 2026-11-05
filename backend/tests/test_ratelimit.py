@@ -80,6 +80,21 @@ class TestClientIp:
         req = _request({"x-forwarded-for": "9.9.9.9, 203.0.113.9"})
         assert client_ip(req) == "203.0.113.9"
 
+    def test_two_trusted_proxies_take_second_to_last_entry(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """正式環境的拓樸：Cloudflare 附加真實 IP，Caddy 再附加 Cloudflare 的 IP。
+        hops 少一格會拿到 Cloudflare 的 IP（大家共用桶子），多一格會拿到偽造值（可繞過節流）。"""
+        from app import ratelimit
+
+        req = _request({"x-forwarded-for": "9.9.9.9, 203.0.113.9, 172.70.1.1"})
+        monkeypatch.setattr(ratelimit.settings, "trusted_proxy_hops", 2)
+        assert client_ip(req) == "203.0.113.9"
+        monkeypatch.setattr(ratelimit.settings, "trusted_proxy_hops", 1)
+        assert client_ip(req) == "172.70.1.1"
+        monkeypatch.setattr(ratelimit.settings, "trusted_proxy_hops", 3)
+        assert client_ip(req) == "9.9.9.9"
+
     def test_missing_header_falls_back_to_peer(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from app import ratelimit
 

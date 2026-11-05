@@ -115,3 +115,51 @@ jobs:
           name: playwright-report
           path: frontend/playwright-report/
           retention-days: 7
+
+  # 只在 main 合併後跑：打 arm64 image（EC2 t4g 是 ARM）推到 GHCR。
+  # 伺服器每 2 分鐘自己來拉 :main，所以這裡不需要任何伺服器或 AWS 的憑證。
+  image:
+    needs: [backend, frontend, contract, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    # 一次只跑一個、不取消：兩個合併靠很近時，舊的那次先推完，新的才接著推
+    concurrency:
+      group: image-main
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      # 只有「這次的 commit 仍是 main 的最新一筆」才更新 :main。
+      # 否則（例如事後對舊 commit 按 Re-run）會把 :main 推回舊版，伺服器 2 分鐘內就默默退版。
+      - id: tags
+        run: |
+          image=ghcr.io/jui37/travel-planner-api
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          {
+            echo 'list<<EOF'
+            echo "$image:$GITHUB_SHA"
+            if [ "$head" = "$GITHUB_SHA" ]; then
+              echo "$image:main"
+            else
+              echo "::notice::${GITHUB_SHA} 已不是 main 的最新 commit（${head}），只推 sha tag、不更新 :main" >&2
+            fi
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.list }}
+          build-args: APP_VERSION=${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/jui37/travel-planner
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

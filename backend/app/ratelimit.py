@@ -71,8 +71,9 @@ def client_ip(request: Request) -> str:
     - Cloud Run 後面設 1（預設）→ 取倒數第 1 個
     - 本機直連設 0 → 直接用 request.client.host
 
-    設錯的後果是可預期的：設太小會讓節流可被繞過，設太大會把代理的 IP 當成客戶端
-    （所有人共用一個桶子）。改動部署架構時要一併檢查這個值。
+    設錯的後果是可預期的：設太小會把代理的 IP 當成客戶端（所有人共用一個桶子），
+    設太大會取到客戶端自己寫的值（偽造 XFF 就能換桶子、繞過節流）。
+    改動部署架構時要一併檢查這個值。
     """
     hops = settings.trusted_proxy_hops
     if hops > 0:
