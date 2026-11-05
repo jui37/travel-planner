@@ -44,7 +44,9 @@ services:
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - ./db/create-project.sql:/create-project.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      # 一定要走 TCP：第一次初始化時，entrypoint 會先起一個只聽 unix socket 的暫時 server 跑 init 腳本，
+      # 走 socket 的 pg_isready 會在這段期間誤報健康，travel-migrate 就會太早連線而失敗
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
