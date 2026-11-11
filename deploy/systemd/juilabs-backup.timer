@@ -1,0 +1,10 @@
+[Unit]
+Description=juilabs：每天 18:00 UTC（台灣 02:00）備份一次
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 UTC
+# 機器關著錯過時間的話，開機後補跑
+Persistent=true
+
+[Install]
+WantedBy=timers.target

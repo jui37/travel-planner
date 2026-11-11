@@ -1,0 +1,76 @@
+# 正式環境（EC2）的服務定義。在 deploy/ 目錄執行 docker compose；
+# 變數代入讀同目錄的 .env（由 .env.example 複製），後端設定讀 .env.travel。
+name: juilabs
+
+x-logging: &logging
+  driver: json-file
+  options:
+    # 硬碟只有 20GB：每個容器的 log 最多 3 × 10MB
+    max-size: "10m"
+    max-file: "3"
+
+x-travel: &travel
+  image: ${TRAVEL_API_IMAGE:-ghcr.io/jui37/travel-planner-api:main}
+  env_file: .env.travel
+  environment:
+    # 密碼只有 .env 一個來源，這裡組出連線字串
+    DATABASE_URL: postgresql+psycopg://travel_app:${TRAVEL_DB_PASSWORD:?在 deploy/.env 設定 TRAVEL_DB_PASSWORD}@db:5432/travel
+  logging: *logging
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    # 只開 443；安全群組再把來源限制成 Cloudflare 的 IP 範圍
+    ports:
+      - "443:443"
+    # 設定檔一律掛「目錄」不掛單一檔案：git pull 換檔會換 inode，
+    # Linux 上單一檔案的 bind mount 會一直指著舊檔，容器看不到新內容
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - ./certs:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # 刻意沒有 ports：只在 Compose 內部網路可連
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?在 deploy/.env 設定 POSTGRES_PASSWORD}
+      # 只在第一次初始化資料目錄時被 db/init/10-travel.sh 用到
+      TRAVEL_DB_PASSWORD: ${TRAVEL_DB_PASSWORD:?在 deploy/.env 設定 TRAVEL_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db:/juilabs-db:ro
+    healthcheck:
+      # 一定要走 TCP：第一次初始化時，entrypoint 會先起一個只聽 unix socket 的暫時 server 跑 init 腳本，
+      # 走 socket 的 pg_isready 會在這段期間誤報健康，travel-migrate 就會太早連線而失敗
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  # 一次性：跑完 migration 就結束。失敗時 travel-api 不會被換成新版，舊版繼續服務。
+  travel-migrate:
+    <<: *travel
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  travel-api:
+    <<: *travel
+    restart: unless-stopped
+    depends_on:
+      travel-migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

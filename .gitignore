@@ -7,6 +7,9 @@
 .env
 .env.*
 !.env.example
+!.env.*.example
+# Cloudflare Origin CA 憑證與私鑰（只放伺服器上）
+deploy/certs/
 
 # python
 .venv/
