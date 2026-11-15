@@ -8,9 +8,10 @@ import { useCreateExpense, useMembers } from './useExpenses'
 /**
  * 在行程頁裡直接記一筆花費。
  *
- * 這個表單**沒有「歸到哪」的選單**——歸屬由入口位置決定：從地點列按進來就是
- * place_id，從天的標題列按進來就是 day_id。少一個要做的決定。
- * `/expenses` 頁的表單才需要選單，因為在那裡沒有位置可以推斷。
+ * 這個表單**沒有「歸到哪」的選單**——歸屬由入口位置決定：從地點按進來就是
+ * place_id，從某一天按進來就是 day_id，從「未指定花費」頁籤按進來就是兩者皆空
+ * （attach 傳 null）。少一個要做的決定。
+ * 「分帳」頁籤的表單才需要選單，因為在那裡沒有位置可以推斷。
  */
 export function QuickExpenseForm({
   tripId,
@@ -18,7 +19,7 @@ export function QuickExpenseForm({
   onDone,
 }: {
   tripId: number
-  attach: { dayId: number } | { placeId: number }
+  attach: { dayId: number } | { placeId: number } | null
   onDone: () => void
 }) {
   const { data: members } = useMembers(tripId)
@@ -38,10 +39,10 @@ export function QuickExpenseForm({
         <p className="text-sm text-ink-soft">
           先新增同行成員才能記帳。
           <Link
-            to={`/trips/${tripId}/expenses`}
+            to={`/trips/${tripId}?tab=split`}
             className="ml-2 text-accent underline underline-offset-4"
           >
-            去記帳分帳頁
+            去分帳頁籤
           </Link>
         </p>
       </AddPanel>
@@ -58,8 +59,8 @@ export function QuickExpenseForm({
             {
               title: title.trim(),
               amount_cents: toCents(amount),
-              day_id: 'dayId' in attach ? attach.dayId : null,
-              place_id: 'placeId' in attach ? attach.placeId : null,
+              day_id: attach && 'dayId' in attach ? attach.dayId : null,
+              place_id: attach && 'placeId' in attach ? attach.placeId : null,
               paid_by: paidBy,
               participant_ids: participants,
             },
