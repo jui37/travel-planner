@@ -18,6 +18,7 @@ import { EmptyState } from '../ui/EmptyState'
 import { DayCard } from './DayCard'
 import { PlaceList } from './PlaceList'
 import { DayTabs, type TabItem } from './parts/DayTabs'
+import { PanelHeader } from './parts/PanelHeader'
 import { resolveTab, withTab, type TabKey } from './parts/tabs'
 import { ShareSection } from './ShareSection'
 import { UnassignedPanel } from './UnassignedPanel'
@@ -49,7 +50,10 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
   // 不能因為還沒有資料就藏起來
   const active = resolveTab(searchParams, trip.days.length, { unassigned: true, split: true })
   const day = active.kind === 'day' ? trip.days[active.index] : undefined
-  const goTo = (tab: TabKey) => setSearchParams((prev) => withTab(prev, tab))
+  // replace：用在「目前這個網址指的東西已經不存在了」的時候（刪掉一天之後）。
+  // 那個網址不該留在歷史紀錄裡，不然按上一頁會回到一個已經被刪掉的 ?day=3
+  const goTo = (tab: TabKey, options?: { replace: boolean }) =>
+    setSearchParams((prev) => withTab(prev, tab), options)
 
   const tabs: TabItem[] = [
     ...trip.days.map((_, index) => ({
@@ -197,6 +201,7 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
                 remaining === 0
                   ? { kind: 'none' }
                   : { kind: 'day', index: Math.min(active.index, remaining - 1) },
+                { replace: true },
               )
             }}
           >
@@ -209,6 +214,7 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
 
       {active.kind === 'split' && (
         <section className="mb-12">
+          <PanelHeader title="分帳" />
           <SplitPanel tripId={trip.id} />
         </section>
       )}

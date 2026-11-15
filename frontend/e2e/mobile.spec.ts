@@ -59,6 +59,12 @@ test('十五天的行程：頁籤列自己捲動，整頁不出現橫向捲軸',
   await createTrip(page, 15, [])
   await expectNoHorizontalOverflow(page, '十五天的編輯頁')
 
+  // 「＋」不能跟著頁籤一起被捲到畫面外：天數一多它就在一千多 px 之外，
+  // 而手機的捲軸平常是隱藏的，使用者不會知道要往右捲才找得到新增一天
+  await expect(page.getByRole('button', { name: '新增一天', exact: true })).toBeInViewport({
+    ratio: 1,
+  })
+
   // 直接用網址到最後一天：目前的頁籤要自己捲進可見範圍
   await page.goto(page.url().split('?')[0] + '?day=15')
   const tabs = page.getByRole('navigation', { name: '行程分頁' })

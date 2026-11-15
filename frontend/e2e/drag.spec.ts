@@ -91,3 +91,26 @@ test('滑鼠拖拉煙霧測試', async ({ page }) => {
 
   await expect.poll(() => namesInDay(page, 0)).toEqual(['B', 'A'])
 })
+
+test('在第 1 天以外的那一天也能拖拉重排', async ({ page }) => {
+  await createTrip(page, 2, [])
+  await gotoTab(page, 'Day 2')
+  await page.getByRole('button', { name: '＋ 新增地點' }).click()
+  for (const name of ['甲', '乙', '丙']) {
+    await page.getByLabel('新增地點名稱').fill(name)
+    await page.getByRole('button', { name: '新增', exact: true }).click()
+    await expect(page.getByLabel(`地點名稱：${name}`)).toBeVisible()
+  }
+
+  await page.getByRole('button', { name: '拖曳排序：甲' }).focus()
+  await pressDragKey(page, 'Space')
+  await pressDragKey(page, 'ArrowDown')
+  await pressDragKey(page, 'ArrowDown')
+  await pressDragKey(page, 'Space')
+
+  await expect.poll(() => namesInDay(page, 1)).toEqual(['乙', '丙', '甲'])
+  await page.reload()
+  await expect.poll(() => namesInDay(page, 1)).toEqual(['乙', '丙', '甲'])
+  // 第 1 天沒有被動到
+  await expect.poll(() => namesInDay(page, 0)).toEqual([])
+})

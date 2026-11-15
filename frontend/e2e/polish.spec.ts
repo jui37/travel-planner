@@ -250,3 +250,55 @@ test('壞掉的網址參數會回到第 1 天', async ({ page }) => {
     await expect(page.getByLabel('地點名稱：祇園')).toBeVisible()
   }
 })
+
+test('切換模式時也保留「分帳」頁籤；檢視模式沒有的頁籤則退回第 1 天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['祇園'])
+
+  // 還沒有任何花費：編輯模式有「未指定花費」頁籤（那是新增的入口），檢視模式沒有
+  await gotoTab(page, '未指定花費')
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await expect(page.getByRole('heading', { name: 'Day 1' })).toBeVisible()
+  await page.getByRole('button', { name: '編輯' }).click()
+
+  await addExpenseViaExpensePage(page, { members: ['Alice', 'Bob'], title: '晚餐', amount: '600' })
+  await gotoTab(page, '分帳')
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await expect(page).toHaveURL(/tab=split/)
+  await expect(page.getByText('Bob → Alice')).toBeVisible()
+  await page.getByRole('button', { name: '編輯' }).click()
+  await expect(page).toHaveURL(/tab=split/)
+  await expect(page.getByRole('heading', { name: '分帳' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '＋ 新增成員' })).toBeVisible()
+})
+
+test('瀏覽器的上一頁會回到上一個頁籤', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 3, [])
+  await gotoTab(page, 'Day 2')
+  await gotoTab(page, 'Day 3')
+
+  const tabs = page.getByRole('navigation', { name: '行程分頁' })
+  await page.goBack()
+  await expect(tabs.getByRole('link', { name: 'Day 2', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+})
+
+test('刪除一天不會在歷史紀錄留下已經不存在的那一天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 3, [])
+  await gotoTab(page, 'Day 2')
+  await gotoTab(page, 'Day 3')
+
+  await page.getByRole('button', { name: '第 3 天的操作' }).click()
+  await page.getByRole('menuitem', { name: '刪除這天' }).click()
+  await page.getByRole('button', { name: '確定刪除' }).click()
+  await expect(page).toHaveURL(/day=2/)
+
+  // 上一頁應該回到刪除之前的上一個頁籤（Day 2），而不是回到已經被刪掉的 ?day=3
+  await page.goBack()
+  await expect(page).not.toHaveURL(/day=3/)
+  await expect(page.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+})

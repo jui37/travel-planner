@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createTrip, signUp } from './helpers'
+import { createTrip, gotoTab, signUp } from './helpers'
 
 test('分享連結讓未登入訪客看得到，停止分享後失效', async ({ page, browser }) => {
   await signUp(page)
@@ -35,5 +35,30 @@ test('分享連結讓未登入訪客看得到，停止分享後失效', async ({
   await guestPage.reload()
   await expect(guestPage.getByText('這個分享連結無效或已被停用')).toBeVisible()
 
+  await guest.close()
+})
+
+test('分享連結可以直接指到某一天', async ({ page, browser }) => {
+  await signUp(page)
+  await createTrip(page, 2, ['第一天的地點'])
+  await gotoTab(page, 'Day 2')
+  await page.getByRole('button', { name: '＋ 新增地點' }).click()
+  await page.getByLabel('新增地點名稱').fill('第二天的地點')
+  await page.getByRole('button', { name: '新增', exact: true }).click()
+  await expect(page.getByLabel('地點名稱：第二天的地點')).toBeVisible()
+
+  await page.getByRole('button', { name: '建立分享連結' }).click()
+  const url = await page.locator('p.font-mono').innerText()
+
+  const guest = await browser.newContext()
+  const guestPage = await guest.newPage()
+  // 「第 2 天」寫在網址裡，所以可以把某一天的連結直接傳給別人
+  await guestPage.goto(`${url}?day=2`)
+  await expect(guestPage.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+  await expect(guestPage.getByText('第二天的地點')).toBeVisible()
+  await expect(guestPage.getByText('第一天的地點')).toHaveCount(0)
+
+  await gotoTab(guestPage, 'Day 1')
+  await expect(guestPage.getByText('第一天的地點')).toBeVisible()
   await guest.close()
 })
