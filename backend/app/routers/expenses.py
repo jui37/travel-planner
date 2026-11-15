@@ -7,6 +7,7 @@ from app.deps import get_owned_expense, get_owned_member, get_owned_trip
 from app.models import Day, Expense, ExpenseSplit, Place, Trip, TripMember
 from app.reads import settlement_for, splits_by_expense
 from app.schemas import (
+    ExpenseDayPatch,
     ExpenseIn,
     ExpenseOut,
     MemberIn,
@@ -157,6 +158,41 @@ def create_expense(
 
     for member_id, share in split_evenly(data.amount_cents, data.participant_ids).items():
         db.add(ExpenseSplit(expense_id=expense.id, member_id=member_id, amount_cents=share))
+    db.commit()
+    db.refresh(expense)
+    return _with_splits(db, [expense])[0]
+
+
+@router.patch("/api/expenses/{expense_id}", response_model=ExpenseOut)
+def update_expense_day(
+    data: ExpenseDayPatch,
+    expense: Expense = Depends(get_owned_expense),
+    db: Session = Depends(get_db),
+) -> dict:
+    """修改一筆「不屬於任何地點」的花費是哪一天的。
+
+    分攤不重算——金額與參與者都沒變，重算只會製造出不一樣的餘數分配。
+    """
+    # day_id 與 place_id 互斥（資料庫也有 CHECK）。掛在地點上的花費，
+    # 它是哪一天的由地點決定，不在這支 API 的範圍內。
+    # 連 day_id=null 也擋：那種請求什麼都不會改，回 200 只會讓呼叫端
+    # 以為自己做了什麼。
+    if expense.place_id is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="一筆花費只能歸到某一天或某個地點，不能兩個都指定",
+        )
+
+    if data.day_id is not None:
+        # 目標那一天必須屬於同一個行程。不檢查的話，可以把自己的花費掛到
+        # 別的行程（甚至別人的行程）的某一天上——與 create_expense 同一類檢查
+        day = db.scalar(
+            select(Day).where(Day.id == data.day_id, Day.trip_id == expense.trip_id)
+        )
+        if day is None:
+            raise HTTPException(status_code=404, detail="Day not found")
+
+    expense.day_id = data.day_id
     db.commit()
     db.refresh(expense)
     return _with_splits(db, [expense])[0]

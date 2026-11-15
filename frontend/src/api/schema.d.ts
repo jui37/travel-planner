@@ -121,7 +121,13 @@ export interface paths {
         delete: operations["delete_expense_api_expenses__expense_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Expense Day
+         * @description 修改一筆「不屬於任何地點」的花費是哪一天的。
+         *
+         *     分攤不重算——金額與參與者都沒變，重算只會製造出不一樣的餘數分配。
+         */
+        patch: operations["update_expense_day_api_expenses__expense_id__patch"];
         trace?: never;
     };
     "/api/health": {
@@ -417,6 +423,20 @@ export interface components {
         DayPatch: {
             /** Note */
             note?: string | null;
+        };
+        /**
+         * ExpenseDayPatch
+         * @description 修改一筆花費屬於哪一天。null＝不屬於任何一天（未指定）。
+         *
+         *     刻意只開放這一個欄位。金額、付款人、分攤對象的修改會牽動分帳重算，
+         *     是另一個題目；現在要改那些只能刪掉重記。
+         *
+         *     day_id **沒有預設值**：少送欄位要回 422，不能被當成「清除」。
+         *     空的 body 靜靜把日期清掉，是最難查的那種 bug。
+         */
+        ExpenseDayPatch: {
+            /** Day Id */
+            day_id: number | null;
         };
         /** ExpenseIn */
         ExpenseIn: {
@@ -998,6 +1018,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_expense_day_api_expenses__expense_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseDayPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
             };
             /** @description Validation Error */
             422: {

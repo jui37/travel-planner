@@ -182,3 +182,113 @@ def test_cannot_use_a_place_from_another_trip(auth_client: TestClient) -> None:
         participant_ids=[alice],
     )
     assert r.status_code == 404
+
+
+# ---- PATCH /api/expenses/{id}：修改花費屬於哪一天 ----
+
+
+def _new_day(c: TestClient, trip_id: int) -> int:
+    return c.post(f"/api/trips/{trip_id}/days", json={}).json()["id"]
+
+
+def _get_expense(c: TestClient, trip_id: int, expense_id: int) -> dict:
+    expenses = c.get(f"/api/trips/{trip_id}/expenses").json()
+    return next(e for e in expenses if e["id"] == expense_id)
+
+
+def test_patch_sets_and_clears_the_day(auth_client: TestClient) -> None:
+    trip_id, (alice, bob, _) = _trip_with_members(auth_client)
+    day_id = _new_day(auth_client, trip_id)
+    created = _post_expense(
+        auth_client, trip_id, paid_by=alice, participant_ids=[alice, bob]
+    ).json()
+
+    r = auth_client.patch(f"/api/expenses/{created['id']}", json={"day_id": day_id})
+    assert r.status_code == 200
+    assert r.json()["day_id"] == day_id
+    assert r.json()["place_id"] is None
+    # 只改歸屬：金額、付款人、分攤都不該被動到
+    assert r.json()["splits"] == created["splits"]
+    assert r.json()["amount_cents"] == created["amount_cents"]
+    assert r.json()["paid_by"] == created["paid_by"]
+    # 真的落庫了，不只是回應長得對
+    assert _get_expense(auth_client, trip_id, created["id"])["day_id"] == day_id
+
+    r = auth_client.patch(f"/api/expenses/{created['id']}", json={"day_id": None})
+    assert r.status_code == 200
+    assert r.json()["day_id"] is None
+    assert _get_expense(auth_client, trip_id, created["id"])["day_id"] is None
+
+
+def test_patch_requires_the_day_field(auth_client: TestClient) -> None:
+    """空的 body 不能被當成「清除」——少送欄位跟明確送 null 是兩回事。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    day_id = _new_day(auth_client, trip_id)
+    created = _post_expense(
+        auth_client, trip_id, day_id=day_id, paid_by=alice, participant_ids=[alice]
+    ).json()
+
+    r = auth_client.patch(f"/api/expenses/{created['id']}", json={})
+    assert r.status_code == 422
+    assert _get_expense(auth_client, trip_id, created["id"])["day_id"] == day_id
+
+
+def test_patch_rejects_a_day_from_another_trip(auth_client: TestClient) -> None:
+    """不檢查的話，可以把自己的花費掛到別的行程的某一天上。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    other_trip = auth_client.post("/api/trips", json={"title": "另一個"}).json()["id"]
+    outsider_day = _new_day(auth_client, other_trip)
+    created = _post_expense(auth_client, trip_id, paid_by=alice, participant_ids=[alice]).json()
+
+    r = auth_client.patch(f"/api/expenses/{created['id']}", json={"day_id": outsider_day})
+    assert r.status_code == 404
+    assert _get_expense(auth_client, trip_id, created["id"])["day_id"] is None
+
+
+def test_patch_rejects_a_day_that_does_not_exist(auth_client: TestClient) -> None:
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    created = _post_expense(auth_client, trip_id, paid_by=alice, participant_ids=[alice]).json()
+
+    r = auth_client.patch(f"/api/expenses/{created['id']}", json={"day_id": 999_999})
+    assert r.status_code == 404
+
+
+def test_patch_rejects_an_expense_attached_to_a_place(auth_client: TestClient) -> None:
+    """day_id 與 place_id 互斥。掛在地點上的花費不能再指定一天。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    day_id = _new_day(auth_client, trip_id)
+    place_id = _place_in(auth_client, trip_id)
+    created = _post_expense(
+        auth_client, trip_id, place_id=place_id, paid_by=alice, participant_ids=[alice]
+    ).json()
+
+    r = auth_client.patch(f"/api/expenses/{created['id']}", json={"day_id": day_id})
+    assert r.status_code == 422
+    after = _get_expense(auth_client, trip_id, created["id"])
+    assert after["day_id"] is None
+    assert after["place_id"] == place_id
+
+    # 送 null 也一樣擋：這支 API 只管「不屬於地點的花費是哪一天的」，
+    # 掛在地點上的花費不在它的範圍內，不該回一個看起來成功的 200
+    r = auth_client.patch(f"/api/expenses/{created['id']}", json={"day_id": None})
+    assert r.status_code == 422
+
+
+def test_patch_on_someone_elses_expense_is_404(
+    auth_client: TestClient, other_client: TestClient
+) -> None:
+    """別人的花費與不存在的花費不可區分（M5 的決定）。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    day_id = _new_day(auth_client, trip_id)
+    created = _post_expense(auth_client, trip_id, paid_by=alice, participant_ids=[alice]).json()
+
+    r = other_client.patch(f"/api/expenses/{created['id']}", json={"day_id": day_id})
+    assert r.status_code == 404
+    r = other_client.patch(f"/api/expenses/{created['id']}", json={"day_id": None})
+    assert r.status_code == 404
+    assert _get_expense(auth_client, trip_id, created["id"])["day_id"] is None
+
+
+def test_patch_requires_login(client: TestClient) -> None:
+    r = client.patch("/api/expenses/1", json={"day_id": None})
+    assert r.status_code == 401

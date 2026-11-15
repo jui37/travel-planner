@@ -159,6 +159,19 @@ class ExpenseIn(BaseModel):
     participant_ids: list[int] = Field(min_length=1)
 
 
+class ExpenseDayPatch(BaseModel):
+    """修改一筆花費屬於哪一天。null＝不屬於任何一天（未指定）。
+
+    刻意只開放這一個欄位。金額、付款人、分攤對象的修改會牽動分帳重算，
+    是另一個題目；現在要改那些只能刪掉重記。
+
+    day_id **沒有預設值**：少送欄位要回 422，不能被當成「清除」。
+    空的 body 靜靜把日期清掉，是最難查的那種 bug。
+    """
+
+    day_id: int | None
+
+
 class SplitOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
