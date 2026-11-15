@@ -57,7 +57,7 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
             placeCount={day.places.length}
             totalCents={dayTotal(day, groups)}
           >
-            {day.note && <p className="mt-3 text-sm text-ink-soft">{day.note}</p>}
+            {day.note && <p className="mt-3 text-sm wrap-anywhere text-ink-soft">{day.note}</p>}
           </DayHeader>
 
           <ul>
@@ -67,10 +67,16 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
                 badge={<PlaceBadge>{String(placeIndex + 1).padStart(2, '0')}</PlaceBadge>}
                 title={
                   <>
-                    <p className="flex min-h-11 items-center font-semibold break-words">
+                    {/* wrap-anywhere 而不是 break-words：這個 <p> 是 flex 容器，文字是它的
+                        flex 子項，最小寬度取決於「最長的不可斷片段」。break-words 製造的
+                        斷點不算進那個最小寬度，所以一長串沒有空白的英文或網址照樣會把
+                        卡片撐破；anywhere 的斷點才算。中文每個字都能斷，看不出差別 */}
+                    <p className="flex min-h-11 items-center font-semibold wrap-anywhere">
                       {place.name}
                     </p>
-                    {place.note && <p className="text-sm text-ink-soft">{place.note}</p>}
+                    {place.note && (
+                      <p className="text-sm wrap-anywhere text-ink-soft">{place.note}</p>
+                    )}
                     {isSafeHttpUrl(place.gmapsUrl) && (
                       <a
                         href={place.gmapsUrl ?? undefined}

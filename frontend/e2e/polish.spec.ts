@@ -95,6 +95,9 @@ test('Day 標題是大字，地點是卡片', async ({ page }) => {
 })
 
 test('很長的地點名稱不會把操作擠出畫面', async ({ page }) => {
+  // 注意這條守的範圍很窄：編輯模式的名稱是 <input>，寬度本來就與內容無關，
+  // 所以它其實只確認「卡片右側的操作留在畫面內」。名稱本身會不會撐破版面，
+  // 要看下面檢視模式那一條
   await page.setViewportSize({ width: 375, height: 700 })
   await signUp(page)
   const long = '很長的名稱'.repeat(20)
@@ -103,5 +106,23 @@ test('很長的地點名稱不會把操作擠出畫面', async ({ page }) => {
   const del = page.getByRole('button', { name: `刪除 ${long}` })
   const box = await del.boundingBox()
   expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+})
+
+test('檢視模式：一長串沒有空白的名稱與備註不會撐破頁面', async ({ page }) => {
+  // 中文每個字都是斷行點，測不出這個問題；沒有空白的英文、網址、代碼才會。
+  // 編輯模式的名稱是 <input>，寬度與內容無關，所以要到檢視模式才看得出來——
+  // 而檢視模式正是公開分享頁用的那個元件
+  await page.setViewportSize({ width: 375, height: 700 })
+  await signUp(page)
+  const long = 'Supercalifragilisticexpialidocious'.repeat(3)
+  await createTrip(page, 1, [long])
+
+  await page.getByRole('button', { name: `為「${long}」新增備註` }).click()
+  await page.getByLabel(`「${long}」的備註`).fill('https://example.com/' + 'a'.repeat(100))
+  await page.getByRole('heading', { name: '京都四日' }).click() // 移開焦點觸發儲存
+
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await expect(page.getByText(long)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
