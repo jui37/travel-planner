@@ -44,7 +44,13 @@ export function useDeletePlace(tripId: number) {
       unwrap<void>(
         api.DELETE('/api/places/{place_id}', { params: { path: { place_id: placeId } } }),
       ),
-    onSuccess: invalidateTrip(tripId),
+    onSuccess: () => {
+      invalidateTrip(tripId)()
+      // 刪掉地點時，掛在它上面的花費在伺服器端變成「未指定」（place_id 被設成 NULL）。
+      // 花費清單是另一個 query，不重抓的話前端還以為它們掛在一個已經不存在的地點上，
+      // 「未指定花費」頁籤就不會給它們日期選單——偏偏那是最需要重新指定的時候
+      void queryClient.invalidateQueries({ queryKey: ['expenses', tripId] })
+    },
   })
 }
 

@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { addExpenseViaExpensePage, createTrip, gotoTab, recordOnPlace, signUp } from './helpers'
+import {
+  addExpenseViaExpensePage,
+  createTrip,
+  gotoTab,
+  placeMenu,
+  recordOnPlace,
+  signUp,
+} from './helpers'
 
 /**
  * 這條測試守的是「記帳流程接得起來」與「誠實命名有出現在畫面上」，
@@ -145,7 +152,9 @@ test('當日其他花費可以直接改到另一天', async ({ page }) => {
   await gotoTab(page, 'Day 1')
   await page.getByRole('button', { name: /當日其他花費 · 1 筆/ }).click()
   // 下拉選單顯示的是它現在屬於的那一天
-  await expect(page.getByLabel('「置物櫃」屬於哪一天')).toHaveValue(/\d+/)
+  await expect(page.getByLabel('「置物櫃」屬於哪一天').locator('option:checked')).toHaveText(
+    'Day 1',
+  )
   await page.getByLabel('「置物櫃」屬於哪一天').selectOption({ label: 'Day 2' })
   await expect(page.getByText('當日花費')).toHaveCount(0)
 
@@ -163,9 +172,14 @@ test('改日期失敗時花費回到原位並顯示錯誤', async ({ page }) => 
   })
   await gotoTab(page, '未指定花費')
 
-  // 模擬斷線：只擋改日期那一支，其他請求照常
+  // 模擬伺服器連不上：改日期那一支失敗，**之後重抓花費清單也失敗**。
+  // 第二條不能省——只擋 PATCH 的話，失敗後的重抓會把清單救回來，就算把
+  // 「失敗時還原」那段程式整個刪掉這條測試也會過，等於沒測到還原
   await page.route('**/api/expenses/*', (route) =>
     route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+  )
+  await page.route('**/api/trips/*/expenses', (route) =>
+    route.request().method() === 'GET' ? route.abort() : route.continue(),
   )
   await page.getByLabel('「地鐵一日券」屬於哪一天').selectOption({ label: 'Day 2' })
 
@@ -176,4 +190,24 @@ test('改日期失敗時花費回到原位並顯示錯誤', async ({ page }) => 
 
   await gotoTab(page, 'Day 2')
   await expect(page.getByText('當日花費')).toHaveCount(0)
+})
+
+test('刪掉地點後，掉進未指定的花費馬上可以改到某一天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['錦市場'])
+  await addExpenseViaExpensePage(page, { members: ['Alice', 'Bob'], title: '機票', amount: '8520' })
+  await recordOnPlace(page, '錦市場', { title: '玉子燒', amount: '300', payer: 'Alice' })
+
+  await placeMenu(page, '錦市場', '刪除地點')
+  await page.getByRole('button', { name: '確定刪除' }).click()
+  await expect(page.getByLabel('地點名稱：錦市場')).toHaveCount(0)
+
+  // 不重新整理：玉子燒應該已經在未指定花費裡，而且跟其他筆一樣有日期選單。
+  // 這正是最需要重新指定日期的時候
+  await gotoTab(page, '未指定花費')
+  await page.getByLabel('「玉子燒」屬於哪一天').selectOption({ label: 'Day 1' })
+  await expect(page.getByText('玉子燒')).toHaveCount(0)
+
+  await gotoTab(page, 'Day 1')
+  await expect(page.getByText('當日花費 300')).toBeVisible()
 })

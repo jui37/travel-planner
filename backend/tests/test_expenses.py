@@ -292,3 +292,32 @@ def test_patch_on_someone_elses_expense_is_404(
 def test_patch_requires_login(client: TestClient) -> None:
     r = client.patch("/api/expenses/1", json={"day_id": None})
     assert r.status_code == 401
+
+
+def test_patch_rejects_unknown_fields(auth_client: TestClient) -> None:
+    """這支 API 只能改 day_id。順便送金額不能回一個看起來成功的 200。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    day_id = _new_day(auth_client, trip_id)
+    created = _post_expense(auth_client, trip_id, paid_by=alice, participant_ids=[alice]).json()
+
+    r = auth_client.patch(
+        f"/api/expenses/{created['id']}", json={"day_id": day_id, "amount_cents": 1}
+    )
+    assert r.status_code == 422
+    after = _get_expense(auth_client, trip_id, created["id"])
+    assert after["day_id"] is None
+    assert after["amount_cents"] == created["amount_cents"]
+
+
+def test_patch_on_someone_elses_place_attached_expense_is_404_not_422(
+    auth_client: TestClient, other_client: TestClient
+) -> None:
+    """擁有權先於其他檢查。回 422 的話，別人可以用它探測「這個 id 存在而且掛在地點上」。"""
+    trip_id, (alice, *_) = _trip_with_members(auth_client)
+    place_id = _place_in(auth_client, trip_id)
+    created = _post_expense(
+        auth_client, trip_id, place_id=place_id, paid_by=alice, participant_ids=[alice]
+    ).json()
+
+    r = other_client.patch(f"/api/expenses/{created['id']}", json={"day_id": None})
+    assert r.status_code == 404

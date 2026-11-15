@@ -71,6 +71,9 @@ export function useDeleteDay(tripId: number) {
         old ? { ...old, days: old.days.filter((day) => day.id !== dayId) } : old,
       )
       invalidateTrip(tripId)()
+      // 刪掉一天時，那天的地點一起消失，掛在它們（與那一天）上的花費在伺服器端
+      // 變成未指定。花費清單是另一個 query，要一起重抓（理由見 usePlaces 的 useDeletePlace）
+      void queryClient.invalidateQueries({ queryKey: ['expenses', tripId] })
     },
   })
 }
