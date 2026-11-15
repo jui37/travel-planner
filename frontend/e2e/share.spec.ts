@@ -19,6 +19,9 @@ test('分享連結讓未登入訪客看得到，停止分享後失效', async ({
 
   await expect(guestPage.getByRole('heading', { name: '京都四日' })).toBeVisible()
   await expect(guestPage.getByText('伏見稻荷大社')).toBeVisible()
+  // 分享頁也是一天一頁，但沒有新增一天的入口
+  await expect(guestPage.getByRole('navigation', { name: '行程分頁' })).toBeVisible()
+  await expect(guestPage.getByRole('button', { name: '新增一天', exact: true })).toHaveCount(0)
   // 訪客不該看到擁有者的介面
   await expect(guestPage.getByRole('button', { name: '登出' })).toHaveCount(0)
 

@@ -16,6 +16,7 @@ export function DayCard({
   trip,
   day,
   dayNumber,
+  onDeleted,
   children,
 }: {
   trip: TripDetail
@@ -23,6 +24,8 @@ export function DayCard({
   /** 第幾天。用陣列位置而非 day.position——後端刪除時不重編號，position 會有洞，
    *  那會讓「共 2 天」底下出現「Day 2、Day 3」。spec §4 的語意是「行程的第 N 天」。 */
   dayNumber: number
+  /** 這一天刪除成功之後呼叫。呼叫端用它把網址切到遞補的那一天 */
+  onDeleted: () => void
   children: ReactNode
 }) {
   const updateDay = useUpdateDay(trip.id)
@@ -74,7 +77,7 @@ export function DayCard({
           : ''),
       confirmLabel: '確定刪除',
     })
-    if (ok) deleteDay.mutate(day.id)
+    if (ok) deleteDay.mutate(day.id, { onSuccess: onDeleted })
   }
 
   return (

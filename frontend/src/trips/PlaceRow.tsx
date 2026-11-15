@@ -10,7 +10,7 @@ import { useConfirm } from '../ui/useConfirm'
 import { ExpenseFold } from './parts/ExpenseFold'
 import { PlaceBadge, PlaceCard } from './parts/PlaceCard'
 import type { Place } from './useTrip'
-import { useDeletePlace, useUpdatePlace } from './usePlaces'
+import { useDeletePlace, useMovePlace, useUpdatePlace } from './usePlaces'
 
 /** 讓 textarea 的高度剛好等於內容：先歸零再量，否則刪字之後不會縮回去 */
 function fitHeight(el: HTMLTextAreaElement | null) {
@@ -19,18 +19,25 @@ function fitHeight(el: HTMLTextAreaElement | null) {
   el.style.height = `${el.scrollHeight}px`
 }
 
+/** 「移到其他天」選單裡的一個目的地 */
+export type MoveTarget = { id: number; label: string; placeCount: number }
+
 export function PlaceRow({
   tripId,
   dayId,
   place,
   index,
+  otherDays,
 }: {
   tripId: number
   dayId: number
   place: Place
   index: number
+  /** 目前這一天以外的每一天。空陣列（行程只有一天）時選單不出現「移到其他天」 */
+  otherDays: MoveTarget[]
 }) {
   const updatePlace = useUpdatePlace(tripId)
+  const movePlace = useMovePlace(tripId)
   const deletePlace = useDeletePlace(tripId)
   const [recording, setRecording] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
@@ -176,6 +183,24 @@ export function PlaceRow({
           label={`「${place.name}」的操作`}
           items={[
             { label: '記一筆', onSelect: startRecording },
+            // 一天一頁之後跨天沒有地方可以拖，改從這裡搬。放到目標那天的最後；
+            // 搬完留在原本這一天——通常是在整理「這一天」，跳走會打斷
+            ...(otherDays.length > 0
+              ? [
+                  {
+                    label: '移到其他天',
+                    children: otherDays.map((target) => ({
+                      label: target.label,
+                      onSelect: () =>
+                        movePlace.mutate({
+                          placeId: place.id,
+                          dayId: target.id,
+                          position: target.placeCount + 1,
+                        }),
+                    })),
+                  },
+                ]
+              : []),
             {
               label: place.note ? '編輯備註' : '新增備註',
               onSelect: () => {

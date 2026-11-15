@@ -9,15 +9,23 @@ import {
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { SplitPanel } from '../expenses/SplitPanel'
+import { useExpenseList } from '../expenses/useExpenses'
+import { dayLabel } from '../lib/date'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { DayCard } from './DayCard'
 import { PlaceList } from './PlaceList'
+import { DayTabs, type TabItem } from './parts/DayTabs'
+import { resolveTab, withTab, type TabKey } from './parts/tabs'
 import { ShareSection } from './ShareSection'
+import { UnassignedPanel } from './UnassignedPanel'
 import { useCreateDay } from './useDays'
 import { useMovePlace } from './usePlaces'
 import { useUpdateTrip, type TripDetail } from './useTrip'
+import { groupExpenses } from './view/grouping'
+import { toViewDays, toViewExpenses } from './view/viewModel'
 
 export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => void }) {
   const tripId = trip.id
@@ -34,26 +42,45 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { data: expenses } = useExpenseList(tripId)
+
+  // 編輯模式下「未指定花費」與「分帳」永遠都在：這裡是新增它們的入口，
+  // 不能因為還沒有資料就藏起來
+  const active = resolveTab(searchParams, trip.days.length, { unassigned: true, split: true })
+  const day = active.kind === 'day' ? trip.days[active.index] : undefined
+  const goTo = (tab: TabKey) => setSearchParams((prev) => withTab(prev, tab))
+
+  const tabs: TabItem[] = [
+    ...trip.days.map((_, index) => ({
+      key: { kind: 'day' as const, index },
+      label: `Day ${index + 1}`,
+    })),
+    { key: { kind: 'unassigned' }, label: '未指定花費' },
+    { key: { kind: 'split' }, label: '分帳' },
+  ]
+
+  // 「哪些花費算未指定」用檢視模式那套純函式算，規則只有一份
+  const unassigned = groupExpenses(toViewDays(trip.days), toViewExpenses(expenses ?? [])).unassigned
+
+  // 「移到其他天」選單的內容：目前這一天以外的每一天
+  const otherDays = trip.days
+    .map((other, index) => ({
+      id: other.id,
+      label: dayLabel(trip.start_date, index + 1),
+      placeCount: other.places.length,
+    }))
+    .filter((other) => other.id !== day?.id)
+
+  // 一天一頁之後，畫面上只有一天，拖拉只可能發生在同一天之內。
+  // 跨天改用地點選單裡的「移到其他天」
   function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event
-    if (!over) return
+    const { active: dragged, over } = event
+    if (!over || !day || dragged.id === over.id) return
 
-    const sourceDayId = active.data.current?.dayId as number | undefined
-    const overData = over.data.current
-    if (sourceDayId === undefined || !overData) return
-
-    const targetDayId = overData.dayId as number
-    const targetDay = trip.days.find((day) => day.id === targetDayId)
-    if (!targetDay) return
-
-    // 拖到空白容器本身 → 放最後面；拖到某一列上 → 取代那一列的位置
-    const position =
-      overData.type === 'day'
-        ? targetDay.places.length + 1
-        : targetDay.places.findIndex((p) => p.id === over.id) + 1
-
-    if (sourceDayId === targetDayId && active.id === over.id) return
-    movePlace.mutate({ placeId: Number(active.id), dayId: targetDayId, position })
+    const position = day.places.findIndex((p) => p.id === over.id) + 1
+    if (position === 0) return
+    movePlace.mutate({ placeId: Number(dragged.id), dayId: day.id, position })
   }
 
   return (
@@ -126,34 +153,67 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
         {!editing && <ShareSection trip={trip} />}
       </header>
 
-      {trip.days.length === 0 && (
-        <EmptyState title="還沒有安排任何一天" hint="按下面的「＋ 新增一天」開始排行程。" />
+      <DayTabs
+        tabs={tabs}
+        active={active}
+        hrefFor={(key) => withTab(searchParams, key).toString()}
+        trailing={
+          <button
+            type="button"
+            aria-label="新增一天"
+            disabled={createDay.isPending}
+            onClick={() =>
+              createDay.mutate(
+                { note: null },
+                // 新增完直接跳到新的那一天（它會排在最後）
+                { onSuccess: () => goTo({ kind: 'day', index: trip.days.length }) },
+              )
+            }
+            className="grid h-11 w-11 place-items-center rounded-full border border-dashed border-rule text-lg text-ink-soft transition hover:border-accent hover:text-accent disabled:opacity-40"
+          >
+            <span aria-hidden="true">＋</span>
+          </button>
+        }
+      />
+
+      {active.kind === 'none' && (
+        <EmptyState title="還沒有安排任何一天" hint="按上方的「＋」新增第一天。" />
       )}
 
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
-        {trip.days.map((day, index) => (
-          <DayCard key={day.id} trip={trip} day={day} dayNumber={index + 1}>
-            <PlaceList tripId={trip.id} day={day} />
+      {day && active.kind === 'day' && (
+        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
+          {/* key 不能省：換到另一天時整塊重建，備註輸入框、展開狀態才不會
+              留著上一天的內容 */}
+          <DayCard
+            key={day.id}
+            trip={trip}
+            day={day}
+            dayNumber={active.index + 1}
+            onDeleted={() => {
+              // 刪掉之後停在同一個位置（原本的下一天遞補）；
+              // 刪的是最後一天就退一格；一天都不剩就回到空狀態
+              const remaining = trip.days.length - 1
+              goTo(
+                remaining === 0
+                  ? { kind: 'none' }
+                  : { kind: 'day', index: Math.min(active.index, remaining - 1) },
+              )
+            }}
+          >
+            <PlaceList tripId={trip.id} day={day} otherDays={otherDays} />
           </DayCard>
-        ))}
+        </DndContext>
+      )}
 
-        <Button
-          variant="ghost"
-          className="border border-rule px-4"
-          disabled={createDay.isPending}
-          onClick={() => createDay.mutate({ note: null })}
-        >
-          ＋ 新增一天
-        </Button>
-      </DndContext>
+      {active.kind === 'unassigned' && <UnassignedPanel tripId={trip.id} items={unassigned} />}
+
+      {active.kind === 'split' && (
+        <section className="mb-12">
+          <SplitPanel tripId={trip.id} />
+        </section>
+      )}
 
       <p className="mt-14 border-t border-rule pt-6 text-sm">
-        <Link to={`/trips/${trip.id}/expenses`} className="text-accent underline underline-offset-4">
-          記帳分帳 →
-        </Link>
-      </p>
-
-      <p className="mt-4 text-sm">
         <Link to="/trips" className="text-ink-soft hover:text-ink">
           ← 回到行程列表
         </Link>

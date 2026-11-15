@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createTrip, namesInDay, pressDragKey, signUp } from './helpers'
+import { createTrip, gotoTab, namesInDay, placeMenu, pressDragKey, signUp } from './helpers'
 
 /**
  * 這些測試守的是「拖拉會不會真的落庫」，**不是** applyMove 的正確性。
@@ -35,24 +35,47 @@ test('鍵盤拖拉重排，重整後仍在', async ({ page }) => {
   await expect.poll(() => namesInDay(page, 0)).toEqual(['錦市場', '先斗町', '伏見稻荷大社'])
 })
 
-test('跨天搬移到空的一天', async ({ page }) => {
+// 一天一頁之後，跨天沒有地方可以拖——改用選單裡的「移到其他天」。
+// 同一天內的拖拉排序（上面那條與下面那條）維持不變
+test('用選單把地點移到其他天', async ({ page }) => {
   await createTrip(page, 2, ['伏見稻荷大社', '錦市場'])
 
-  await page.getByRole('button', { name: '拖曳排序：錦市場' }).hover()
-  await page.mouse.down()
-  const target = page.locator('section').nth(1).getByText('把地點拖來這裡')
-  const box = await target.boundingBox()
-  if (box) {
-    // dnd-kit 要看到連續的移動事件才會判定為拖拉，一步到位常常無效
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 })
-  }
-  await page.mouse.up()
+  await placeMenu(page, '錦市場', '移到其他天')
+  await page.getByRole('menuitem', { name: /^Day 2/ }).click()
+
+  // 留在原本那一天：通常是在整理「這一天」，連續搬幾個地點時跳走會打斷
+  const tabs = page.getByRole('navigation', { name: '行程分頁' })
+  await expect(tabs.getByRole('link', { name: 'Day 1', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(page.getByLabel('地點名稱：錦市場')).toHaveCount(0)
 
   await expect.poll(() => namesInDay(page, 0)).toEqual(['伏見稻荷大社'])
   await expect.poll(() => namesInDay(page, 1)).toEqual(['錦市場'])
 
   await page.reload()
   await expect.poll(() => namesInDay(page, 1)).toEqual(['錦市場'])
+})
+
+test('移到其他天會排在那一天的最後', async ({ page }) => {
+  await createTrip(page, 2, ['A', 'B'])
+  await placeMenu(page, 'A', '移到其他天')
+  await page.getByRole('menuitem', { name: /^Day 2/ }).click()
+  await expect(page.getByLabel('地點名稱：A')).toHaveCount(0)
+  await placeMenu(page, 'B', '移到其他天')
+  await page.getByRole('menuitem', { name: /^Day 2/ }).click()
+
+  await expect.poll(() => namesInDay(page, 1)).toEqual(['A', 'B'])
+  await gotoTab(page, 'Day 1')
+  await expect(page.getByText('這一天還沒有地點')).toBeVisible()
+})
+
+test('只有一天時沒有「移到其他天」', async ({ page }) => {
+  await createTrip(page, 1, ['A'])
+  await page.getByRole('button', { name: '「A」的操作' }).click()
+  await expect(page.getByRole('menuitem', { name: '記一筆' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: '移到其他天' })).toHaveCount(0)
 })
 
 test('滑鼠拖拉煙霧測試', async ({ page }) => {

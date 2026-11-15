@@ -16,7 +16,15 @@ export async function signUp(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: '我的行程' })).toBeVisible()
 }
 
-/** 建立行程、加 dayCount 天、在第一天加 places 裡的地點，停在編輯頁 */
+/** 點行程頁上方的某個頁籤，並等它成為目前頁。 */
+export async function gotoTab(page: Page, name: string): Promise<void> {
+  // exact：頁籤名稱是「Day 1」，不加的話會同時命中「Day 10」
+  const tab = page.getByRole('navigation', { name: '行程分頁' }).getByRole('link', { name, exact: true })
+  await tab.click()
+  await expect(tab).toHaveAttribute('aria-current', 'page')
+}
+
+/** 建立行程、加 dayCount 天、在第一天加 places 裡的地點，停在編輯頁的第 1 天 */
 export async function createTrip(
   page: Page,
   dayCount: number,
@@ -27,29 +35,34 @@ export async function createTrip(
   await page.getByRole('link', { name: /京都四日/ }).click()
   await expect(page.getByRole('heading', { name: '京都四日' })).toBeVisible()
 
+  const tabs = page.getByRole('navigation', { name: '行程分頁' })
   for (let i = 0; i < dayCount; i += 1) {
-    await page.getByRole('button', { name: '＋ 新增一天' }).click()
-    await expect(page.getByRole('heading', { name: `Day ${i + 1}` })).toBeVisible()
+    await page.getByRole('button', { name: '新增一天', exact: true }).click()
+    // 新增之後會自動跳到新的那一天
+    await expect(tabs.getByRole('link', { name: `Day ${i + 1}`, exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   }
+  if (dayCount > 1) await gotoTab(page, 'Day 1')
 
   for (const name of places) {
     // 新增區塊預設收合。成功後刻意不收合，所以整個迴圈只需要打開一次
-    const open = page.getByRole('button', { name: '＋ 新增地點' }).first()
+    const open = page.getByRole('button', { name: '＋ 新增地點' })
     if (await open.isVisible()) await open.click()
 
-    await page.getByLabel('新增地點名稱').first().fill(name)
+    await page.getByLabel('新增地點名稱').fill(name)
     // exact 不能省：getByRole 的 name 預設是**子字串**比對，
-    // 不加的話「新增」會同時命中「＋ 新增地點」與「＋ 新增一天」
-    await page.getByRole('button', { name: '新增', exact: true }).first().click()
+    // 不加的話「新增」會同時命中「＋ 新增地點」
+    await page.getByRole('button', { name: '新增', exact: true }).click()
     await expect(page.getByLabel(`地點名稱：${name}`)).toBeVisible()
   }
 }
 
-/** 第 dayIndex 天目前的地點名稱順序 */
+/** 第 dayIndex 天目前的地點名稱順序。一天一頁，所以會先切到那一天的頁籤 */
 export async function namesInDay(page: Page, dayIndex: number): Promise<string[]> {
+  await gotoTab(page, `Day ${dayIndex + 1}`)
   return page
-    .locator('section')
-    .nth(dayIndex)
     .locator('li [aria-label^="地點名稱"]')
     .evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value))
 }
@@ -128,13 +141,12 @@ export async function touchDrag(page: Page, from: Locator, to: Locator): Promise
   await send('touchEnd', [])
 }
 
-/** 到記帳分帳頁加兩個成員、記一筆由第一個人付的均分花費，然後回到行程頁。 */
+/** 到「分帳」頁籤加兩個成員、記一筆由第一個人付的均分花費（不歸屬任何一天），然後回到第 1 天。 */
 export async function addExpenseViaExpensePage(
   page: Page,
   opts: { members: [string, string]; title: string; amount: string },
 ): Promise<void> {
-  await page.getByRole('link', { name: '記帳分帳 →' }).click()
-  await expect(page.getByRole('heading', { name: '記帳分帳' })).toBeVisible()
+  await gotoTab(page, '分帳')
 
   // 成員表單預設收合；成功後不收合，所以迴圈前開一次就好。
   // 不要用 isVisible() 判斷要不要開——成員還在載入時按鈕不存在，
@@ -158,7 +170,7 @@ export async function addExpenseViaExpensePage(
   await page.getByRole('button', { name: '記一筆' }).click()
   await expect(page.getByRole('button', { name: `刪除 ${opts.title}` })).toBeVisible()
 
-  await page.getByRole('link', { name: '← 回到行程' }).click()
+  await gotoTab(page, 'Day 1')
 }
 
 /** 打開某個地點的「⋯」選單並點其中一項。 */
