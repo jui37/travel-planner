@@ -50,8 +50,8 @@ export async function namesInDay(page: Page, dayIndex: number): Promise<string[]
   return page
     .locator('section')
     .nth(dayIndex)
-    .locator('li input[aria-label^="地點名稱"]')
-    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))
+    .locator('li [aria-label^="地點名稱"]')
+    .evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value))
 }
 
 /**
@@ -159,4 +159,27 @@ export async function addExpenseViaExpensePage(
   await expect(page.getByRole('button', { name: `刪除 ${opts.title}` })).toBeVisible()
 
   await page.getByRole('link', { name: '← 回到行程' }).click()
+}
+
+/** 打開某個地點的「⋯」選單並點其中一項。 */
+export async function placeMenu(page: Page, place: string, item: string): Promise<void> {
+  await page.getByRole('button', { name: `「${place}」的操作` }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
+
+/** 從地點的選單記一筆由 payer 付、前兩位成員均分的花費。成員要先存在。 */
+export async function recordOnPlace(
+  page: Page,
+  place: string,
+  opts: { title: string; amount: string; payer: string },
+): Promise<void> {
+  await placeMenu(page, place, '記一筆')
+  await page.getByLabel('花費項目').fill(opts.title)
+  await page.getByLabel('金額').fill(opts.amount)
+  await page.getByLabel('誰付的').selectOption({ label: opts.payer })
+  await page.getByRole('checkbox').first().check()
+  await page.getByRole('checkbox').nth(1).check()
+  // exact：選單項目與卡片裡的「＋ 記一筆」都含這三個字，送出鍵是唯一完全相同的
+  await page.getByRole('button', { name: '記一筆', exact: true }).click()
+  await expect(page.getByLabel('花費項目')).toHaveCount(0)
 }

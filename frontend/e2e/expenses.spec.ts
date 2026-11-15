@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createTrip, signUp } from './helpers'
+import { addExpenseViaExpensePage, createTrip, recordOnPlace, signUp } from './helpers'
 
 /**
  * 這條測試守的是「記帳流程接得起來」與「誠實命名有出現在畫面上」，
@@ -44,4 +44,26 @@ test('記一筆支出後，結算金額正確', async ({ page }) => {
 
   // 誠實命名必須出現在畫面上，不只是程式碼註解
   await expect(page.getByText('不保證是轉帳次數最少的組合')).toBeVisible()
+})
+
+test('花費預設收合；從選單記一筆後該卡片自動展開', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['錦市場'])
+  await addExpenseViaExpensePage(page, { members: ['Alice', 'Bob'], title: '機票', amount: '8520' })
+
+  await recordOnPlace(page, '錦市場', { title: '玉子燒', amount: '300', payer: 'Alice' })
+
+  // 剛記完：自動展開，讓人看到剛才那一筆
+  const fold = page.getByRole('button', { name: /1 筆花費/ })
+  await expect(fold).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByText('玉子燒')).toBeVisible()
+
+  // 重新整理後回到預設：收合，但筆數與金額仍看得到
+  await page.reload()
+  await expect(fold).toHaveAttribute('aria-expanded', 'false')
+  await expect(fold).toContainText('300')
+  await expect(page.getByText('玉子燒')).toHaveCount(0)
+
+  await fold.click()
+  await expect(page.getByText('玉子燒')).toBeVisible()
 })
