@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createTrip, signUp } from './helpers'
+import { addExpenseViaExpensePage, createTrip, placeMenu, recordOnPlace, signUp } from './helpers'
 
 test('備註是選填的：沒內容時只有一個連結', async ({ page }) => {
   await signUp(page)
@@ -9,14 +9,23 @@ test('備註是選填的：沒內容時只有一個連結', async ({ page }) => 
   await expect(page.getByLabel('「祇園」的備註')).toHaveCount(0)
   await expect(page.getByLabel('第 1 天的備註')).toHaveCount(0)
 
-  await page.getByRole('button', { name: '為「祇園」新增備註' }).click()
+  await placeMenu(page, '祇園', '新增備註')
   await page.getByLabel('「祇園」的備註').fill('要早點去')
+  // 等存檔的回應回來再往下走。移開焦點只是「送出」請求；緊接著重新整理的話
+  // 瀏覽器會把還在路上的請求取消掉，備註就沒存到——那是測試跑太快，不是功能壞了
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().includes('/api/places/'),
+  )
   await page.getByRole('heading', { name: '京都四日' }).click() // 移開焦點觸發儲存
+  await saved
 
   // 重整之後有內容，所以直接顯示，不再需要那個連結
   await page.reload()
   await expect(page.getByLabel('「祇園」的備註')).toHaveValue('要早點去')
-  await expect(page.getByRole('button', { name: '為「祇園」新增備註' })).toHaveCount(0)
+  // 有內容之後，選單裡的字樣從「新增」變成「編輯」
+  await page.getByRole('button', { name: '「祇園」的操作' }).click()
+  await expect(page.getByRole('menuitem', { name: '編輯備註' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: '新增備註' })).toHaveCount(0)
 })
 
 test('記帳頁的兩個表單預設都是收合的', async ({ page }) => {
@@ -45,24 +54,19 @@ test('記帳頁的兩個表單預設都是收合的', async ({ page }) => {
   await expect(page.getByRole('button', { name: '記一筆', exact: true })).toHaveCount(1)
 })
 
-test('刪除鍵平常是灰的，滑上去才變紅', async ({ page }) => {
+test('選單裡的刪除是紅色，而且選單平常是收起來的', async ({ page }) => {
   await signUp(page)
   await createTrip(page, 1, ['祇園'])
 
-  const del = page.getByRole('button', { name: '刪除 祇園' })
-  const colorOf = () => del.evaluate((el) => getComputedStyle(el).color)
+  // 平常畫面上一個紅字都沒有：破壞性操作收在選單裡，不搶注意力
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
 
-  // ink-soft #78716c。平常安靜——一個畫面有六七個刪除鍵，
-  // 全部常駐紅的話眼睛第一個看到的會是所有的破壞性操作
-  expect(await colorOf()).toBe('rgb(120, 113, 108)')
-
-  await del.hover()
-  // danger #a3241c。警示出現在「即將按下去」的那一刻。
-  //
-  // 用 expect.poll 而不是立刻讀：Button 有 transition，顏色是漸變的，
-  // hover 之後馬上讀到的會是動畫中間值（實測是 rgb(120,112,107)，
-  // 跟起點只差 1）。等的是「顏色變成這個值」這個條件，達成就立刻往下走
-  await expect.poll(() => colorOf()).toBe('rgb(163, 36, 28)')
+  await page.getByRole('button', { name: '「祇園」的操作' }).click()
+  const del = page.getByRole('menuitem', { name: '刪除地點' })
+  // danger #a3241c。選單是使用者自己打開的，裡面只有這一項是紅的
+  expect(await del.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(163, 36, 28)')
+  const other = page.getByRole('menuitem', { name: '記一筆' })
+  expect(await other.evaluate((el) => getComputedStyle(el).color)).not.toBe('rgb(163, 36, 28)')
 })
 
 test('確認對話框的確認鍵是紅底', async ({ page }) => {
@@ -95,15 +99,15 @@ test('Day 標題是大字，地點是卡片', async ({ page }) => {
 })
 
 test('很長的地點名稱不會把操作擠出畫面', async ({ page }) => {
-  // 注意這條守的範圍很窄：編輯模式的名稱是 <input>，寬度本來就與內容無關，
-  // 所以它其實只確認「卡片右側的操作留在畫面內」。名稱本身會不會撐破版面，
-  // 要看下面檢視模式那一條
+  // 這條只確認「卡片右側的操作留在畫面內」。名稱本身有沒有換行、
+  // 看不看得到全名，由 menu.spec.ts 的多行輸入框那幾條守；
+  // 檢視模式會不會被撐破，看下面那一條
   await page.setViewportSize({ width: 375, height: 700 })
   await signUp(page)
   const long = '很長的名稱'.repeat(20)
   await createTrip(page, 1, [long])
 
-  const del = page.getByRole('button', { name: `刪除 ${long}` })
+  const del = page.getByRole('button', { name: `「${long}」的操作` })
   const box = await del.boundingBox()
   expect(box!.x + box!.width).toBeLessThanOrEqual(375)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
@@ -111,18 +115,55 @@ test('很長的地點名稱不會把操作擠出畫面', async ({ page }) => {
 
 test('檢視模式：一長串沒有空白的名稱與備註不會撐破頁面', async ({ page }) => {
   // 中文每個字都是斷行點，測不出這個問題；沒有空白的英文、網址、代碼才會。
-  // 編輯模式的名稱是 <input>，寬度與內容無關，所以要到檢視模式才看得出來——
+  // 檢視模式的名稱是純文字，會不會撐破版面完全看 CSS 的換行規則——
   // 而檢視模式正是公開分享頁用的那個元件
   await page.setViewportSize({ width: 375, height: 700 })
   await signUp(page)
   const long = 'Supercalifragilisticexpialidocious'.repeat(3)
   await createTrip(page, 1, [long])
 
-  await page.getByRole('button', { name: `為「${long}」新增備註` }).click()
+  await placeMenu(page, long, '新增備註')
   await page.getByLabel(`「${long}」的備註`).fill('https://example.com/' + 'a'.repeat(100))
   await page.getByRole('heading', { name: '京都四日' }).click() // 移開焦點觸發儲存
 
   await page.getByRole('button', { name: '檢視模式' }).click()
   await expect(page.getByText(long)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+})
+
+test('選單按 Esc 關閉並把焦點還給按鈕；點外面也會關', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['錦市場'])
+
+  const trigger = page.getByRole('button', { name: '「錦市場」的操作' })
+  await trigger.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+
+  await trigger.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.getByRole('heading', { name: '京都四日' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+})
+
+test('很長的花費標題不會把金額擠出畫面（編輯與檢視）', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  await signUp(page)
+  await createTrip(page, 1, ['錦市場'])
+  await addExpenseViaExpensePage(page, { members: ['Alice', 'Bob'], title: '機票', amount: '8520' })
+
+  const long = 'Supercalifragilisticexpialidocious'.repeat(3)
+  await recordOnPlace(page, '錦市場', { title: long, amount: '300', payer: 'Alice' })
+  await expect(page.getByText(long)).toBeVisible()
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth)
+  expect(await width()).toBeLessThanOrEqual(375)
+
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await page.getByRole('button', { name: /1 筆花費/ }).click()
+  await expect(page.getByText(long)).toBeVisible()
+  expect(await width()).toBeLessThanOrEqual(375)
 })

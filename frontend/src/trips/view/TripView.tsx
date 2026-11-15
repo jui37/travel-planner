@@ -1,6 +1,7 @@
 import { formatCents } from '../../lib/money'
 import { isSafeHttpUrl } from '../../lib/url'
 import { DayHeader } from '../parts/DayHeader'
+import { ExpenseFold } from '../parts/ExpenseFold'
 import { PlaceBadge, PlaceCard } from '../parts/PlaceCard'
 import { dayTotal, groupExpenses, tripTotal } from './grouping'
 import type { TripViewData } from './viewModel'
@@ -16,9 +17,10 @@ import type { TripViewData } from './viewModel'
  * 同一批——兩個模式的長相只有一份，不會各自漂移。那些元件同樣不碰資料。
  *
  * 版面規則：
- * - 每個地點是一張卡片，掛在「地點」的花費在卡片裡
- * - 掛在「整天」的花費排在當天所有地點之後，沒有卡片外框
- *   ——有沒有卡片，本身就是「屬於地點」還是「屬於一整天」的視覺差異
+ * - 每個地點是一張卡片，掛在「地點」的花費收合在卡片裡
+ * - 掛在「整天」的花費排在當天所有地點之後，自己一個虛線框
+ *   ——實線卡片還是虛線框，就是「屬於地點」還是「屬於一整天」的視覺差異
+ * - 花費的展開／收合是畫面狀態（ExpenseFold 自己記），不是資料修改
  */
 export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => void }) {
   const groups = groupExpenses(data.days, data.expenses)
@@ -90,30 +92,24 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
                   </>
                 }
               >
-                {(groups.byPlace.get(place.id) ?? []).map((expense) => (
-                  <p
-                    key={expense.id}
-                    className="mt-1 flex items-baseline justify-between gap-4 text-sm text-ink-soft"
-                  >
-                    <span className="min-w-0 break-words">{expense.title}</span>
-                    <span className="shrink-0 tabular-nums">{formatCents(expense.amountCents)}</span>
-                  </p>
-                ))}
+                <ExpenseFold
+                  label={`${(groups.byPlace.get(place.id) ?? []).length} 筆花費`}
+                  totalCents={sumCents(groups.byPlace.get(place.id) ?? [])}
+                  items={groups.byPlace.get(place.id) ?? []}
+                />
               </PlaceCard>
             ))}
-
-            {(groups.byDay.get(day.id) ?? []).map((expense) => (
-              <li
-                key={expense.id}
-                className="flex items-baseline gap-3 border-b border-rule py-2 text-sm text-ink-soft"
-              >
-                {/* 序號欄留空——這一格的空白就是「這筆花費屬於一整天」的意思 */}
-                <span className="w-6 shrink-0" />
-                <span className="min-w-0 flex-1 break-words">{expense.title}</span>
-                <span className="shrink-0 tabular-nums">{formatCents(expense.amountCents)}</span>
-              </li>
-            ))}
           </ul>
+
+          {/* 不屬於任何地點、但算在這一天的花費：排在地點之後，虛線框 */}
+          <div className="mt-6">
+            <ExpenseFold
+              variant="standalone"
+              label={`當日其他花費 · ${(groups.byDay.get(day.id) ?? []).length} 筆`}
+              totalCents={sumCents(groups.byDay.get(day.id) ?? [])}
+              items={groups.byDay.get(day.id) ?? []}
+            />
+          </div>
         </section>
       ))}
 
@@ -209,4 +205,8 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
 
     </>
   )
+}
+
+function sumCents(expenses: { amountCents: number }[]): number {
+  return expenses.reduce((acc, expense) => acc + expense.amountCents, 0)
 }

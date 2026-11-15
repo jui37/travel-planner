@@ -103,8 +103,17 @@ class TestClientIp:
         assert client_ip(req) == "10.0.0.7"
 
 
-def test_register_is_rate_limited_by_ip(client: TestClient) -> None:
+def test_register_is_rate_limited_by_ip(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """註冊端點的 409/201 是帳號枚舉 oracle，必須節流。"""
+    from app.routers.auth import register_by_ip
+
+    # 上限現在可由環境變數調整（本機跑 E2E 時 .env 會設成 1000）。
+    # 這條測的是「端點真的接上了節流器」，所以自己把上限固定住，
+    # 不讓本機的環境設定決定它過不過。預設值是不是 20 由下面
+    # TestRegisterLimitSetting 另外釘住
+    monkeypatch.setattr(register_by_ip, "limit", 20)
     for i in range(20):
         r = client.post(
             "/api/auth/register",
@@ -127,3 +136,32 @@ def test_login_spraying_across_accounts_is_rate_limited(client: TestClient) -> N
         for i in range(51)
     ]
     assert 429 in codes, "同一個 IP 掃 51 個帳號竟然沒有被擋"
+
+
+class TestRegisterLimitSetting:
+    """註冊節流的上限可由環境變數調整——為了 E2E。
+
+    每條 E2E 都註冊一個新帳號，測試一多，單輪就會超過每小時 20 次。
+    這裡釘住三件事：預設值沒有因此變鬆、環境變數真的能覆寫、
+    而且節流器用的是這個設定而不是另外寫死的數字。
+    """
+
+    def test_default_is_20(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.config import Settings
+
+        monkeypatch.delenv("REGISTER_LIMIT_PER_HOUR", raising=False)
+        # _env_file=None：不讀本機的 .env，測的是程式碼裡的預設值
+        assert Settings(_env_file=None).register_limit_per_hour == 20
+
+    def test_env_overrides(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.config import Settings
+
+        monkeypatch.setenv("REGISTER_LIMIT_PER_HOUR", "1000")
+        assert Settings(_env_file=None).register_limit_per_hour == 1000
+
+    def test_limiter_uses_the_setting(self) -> None:
+        from app.config import settings
+        from app.routers.auth import register_by_ip
+
+        assert register_by_ip.limit == settings.register_limit_per_hour
+        assert register_by_ip.window_seconds == 3600.0

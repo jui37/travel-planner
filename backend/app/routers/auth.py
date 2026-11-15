@@ -28,7 +28,9 @@ login_by_ip = SlidingWindowLimiter(window_seconds=900.0, limit=50, max_keys=MAX_
 # 註冊端點的 409/201 是一個帳號枚舉 oracle，節流讓它無法被大規模利用。
 # 記錄每一次嘗試（不只失敗），因為兩種結果都會洩漏資訊。
 register_by_ip = SlidingWindowLimiter(
-    window_seconds=3600.0, limit=20, max_keys=MAX_TRACKED_KEYS
+    window_seconds=3600.0,
+    limit=settings.register_limit_per_hour,
+    max_keys=MAX_TRACKED_KEYS,
 )
 
 LIMITERS = (login_by_email, login_by_ip, register_by_ip)
