@@ -67,7 +67,14 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
   // 「哪些花費算未指定」用檢視模式那套純函式算，規則只有一份
   const unassigned = groupExpenses(toViewDays(trip.days), toViewExpenses(expenses ?? [])).unassigned
 
-  // 「移到其他天」選單的內容：目前這一天以外的每一天
+  // 花費的「屬於哪一天」下拉選單。只寫「Day 2」不帶日期：它是擠在一列花費裡的
+  // 小標籤，帶日期在手機上會被截斷，還會把花費標題擠成兩行
+  const dayOptions = trip.days.map((other, index) => ({
+    id: other.id,
+    label: `Day ${index + 1}`,
+  }))
+
+  // 地點的「移到其他天」選單：目前這一天以外的每一天。這裡空間夠，帶日期
   const otherDays = trip.days
     .map((other, index) => ({
       id: other.id,
@@ -193,6 +200,7 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
             trip={trip}
             day={day}
             dayNumber={active.index + 1}
+            dayOptions={dayOptions}
             onDeleted={() => {
               // 刪掉之後停在同一個位置（原本的下一天遞補）；
               // 刪的是最後一天就退一格；一天都不剩就回到空狀態
@@ -210,7 +218,9 @@ export function TripEditor({ trip, onView }: { trip: TripDetail; onView: () => v
         </DndContext>
       )}
 
-      {active.kind === 'unassigned' && <UnassignedPanel tripId={trip.id} items={unassigned} />}
+      {active.kind === 'unassigned' && (
+        <UnassignedPanel tripId={trip.id} items={unassigned} days={dayOptions} />
+      )}
 
       {active.kind === 'split' && (
         <section className="mb-12">

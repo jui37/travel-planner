@@ -27,6 +27,7 @@ test('檢視模式看得到金額，看不到任何編輯控制項', async ({ pa
   await expect(page.getByRole('button', { name: /拖曳排序/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /的操作$/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /記一筆/ })).toHaveCount(0)
+  await expect(page.getByRole('combobox')).toHaveCount(0)
 
   // 模式寫在網址，不是元件狀態——重整之後還在
   await page.reload()
@@ -66,6 +67,8 @@ test('訪客在分享頁看得到花費與分帳', async ({ page, browser }) => 
   await expect(guestPage.getByRole('button', { name: /拖曳排序/ })).toHaveCount(0)
   await expect(guestPage.getByRole('button', { name: /的操作$/ })).toHaveCount(0)
   await expect(guestPage.getByRole('button', { name: /記一筆/ })).toHaveCount(0)
+  // 訪客不能改花費屬於哪一天（那是一個下拉選單）
+  await expect(guestPage.getByRole('combobox')).toHaveCount(0)
 
   await guest.close()
 })

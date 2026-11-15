@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
-import { useDeleteExpense, useExpenseList } from '../expenses/useExpenses'
+import { useDeleteExpense, useExpenseList, useSetExpenseDay } from '../expenses/useExpenses'
 import { Button } from '../ui/Button'
 import { Menu } from '../ui/Menu'
 import { useConfirm } from '../ui/useConfirm'
 import { DayHeader } from './parts/DayHeader'
+import { DaySelect, type DayOption } from './parts/DaySelect'
 import { ExpenseFold } from './parts/ExpenseFold'
 import type { Day, TripDetail } from './useTrip'
 import { useDeleteDay, useUpdateDay } from './useDays'
@@ -16,6 +17,7 @@ export function DayCard({
   trip,
   day,
   dayNumber,
+  dayOptions,
   onDeleted,
   children,
 }: {
@@ -24,6 +26,8 @@ export function DayCard({
   /** 第幾天。用陣列位置而非 day.position——後端刪除時不重編號，position 會有洞，
    *  那會讓「共 2 天」底下出現「Day 2、Day 3」。spec §4 的語意是「行程的第 N 天」。 */
   dayNumber: number
+  /** 行程的每一天。「當日其他花費」可以改到其中任何一天，或改回未指定 */
+  dayOptions: DayOption[]
   /** 這一天刪除成功之後呼叫。呼叫端用它把網址切到遞補的那一天 */
   onDeleted: () => void
   children: ReactNode
@@ -46,6 +50,7 @@ export function DayCard({
   const confirm = useConfirm()
   const { data: expenses } = useExpenseList(trip.id)
   const deleteExpense = useDeleteExpense(trip.id)
+  const setExpenseDay = useSetExpenseDay(trip.id)
   // 只掛在「這一天」而沒有指定地點的花費
   const dayExpenses = (expenses ?? []).filter((expense) => expense.day_id === day.id)
 
@@ -151,15 +156,24 @@ export function DayCard({
           open={otherOpen}
           onOpenChange={setOtherOpen}
           renderItemExtra={(item) => (
-            <Button
-              variant="danger"
-              className="px-0 text-sm"
-              aria-label={`刪除花費 ${item.title}`}
-              disabled={deleteExpense.isPending}
-              onClick={() => deleteExpense.mutate(item.id)}
-            >
-              ×
-            </Button>
+            <>
+              {/* 改到另一天，或選「未指定」把它送回未指定花費頁籤 */}
+              <DaySelect
+                ariaLabel={`「${item.title}」屬於哪一天`}
+                value={day.id}
+                options={dayOptions}
+                onChange={(dayId) => setExpenseDay.mutate({ expenseId: item.id, dayId })}
+              />
+              <Button
+                variant="danger"
+                className="px-0 text-sm"
+                aria-label={`刪除花費 ${item.title}`}
+                disabled={deleteExpense.isPending}
+                onClick={() => deleteExpense.mutate(item.id)}
+              >
+                ×
+              </Button>
+            </>
           )}
         />
 

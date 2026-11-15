@@ -100,3 +100,80 @@ test('在未指定花費頁籤記一筆', async ({ page }) => {
   await page.getByRole('button', { name: '刪除花費 旅平險' }).click()
   await expect(page.getByText('合計 12,000')).toBeVisible()
 })
+
+test('未指定的花費選了日期後搬到那一天，當日花費跟著變；也能改回未指定', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 2, [])
+  await addExpenseViaExpensePage(page, {
+    members: ['Alice', 'Bob'],
+    title: '地鐵一日券',
+    amount: '600',
+  })
+
+  await gotoTab(page, '未指定花費')
+  await page.getByLabel('「地鐵一日券」屬於哪一天').selectOption({ label: 'Day 2' })
+  // 選了就立刻從這個頁籤消失
+  await expect(page.getByText('地鐵一日券')).toHaveCount(0)
+
+  await gotoTab(page, 'Day 2')
+  await expect(page.getByText('當日花費 600')).toBeVisible()
+  await page.getByRole('button', { name: /當日其他花費 · 1 筆/ }).click()
+  await expect(page.getByText('地鐵一日券')).toBeVisible()
+
+  // 落庫了，不只是畫面動了
+  await page.reload()
+  await expect(page.getByText('當日花費 600')).toBeVisible()
+
+  // 在那一天把它改回未指定
+  await page.getByRole('button', { name: /當日其他花費 · 1 筆/ }).click()
+  await page.getByLabel('「地鐵一日券」屬於哪一天').selectOption({ label: '未指定' })
+  await expect(page.getByText('當日花費')).toHaveCount(0)
+  await expect(page.getByText('地鐵一日券')).toHaveCount(0)
+
+  await gotoTab(page, '未指定花費')
+  await expect(page.getByText('地鐵一日券')).toBeVisible()
+})
+
+test('當日其他花費可以直接改到另一天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 2, [])
+  await addExpenseViaExpensePage(page, { members: ['Alice', 'Bob'], title: '置物櫃', amount: '160' })
+  await gotoTab(page, '未指定花費')
+  await page.getByLabel('「置物櫃」屬於哪一天').selectOption({ label: 'Day 1' })
+  await expect(page.getByText('置物櫃')).toHaveCount(0)
+
+  await gotoTab(page, 'Day 1')
+  await page.getByRole('button', { name: /當日其他花費 · 1 筆/ }).click()
+  // 下拉選單顯示的是它現在屬於的那一天
+  await expect(page.getByLabel('「置物櫃」屬於哪一天')).toHaveValue(/\d+/)
+  await page.getByLabel('「置物櫃」屬於哪一天').selectOption({ label: 'Day 2' })
+  await expect(page.getByText('當日花費')).toHaveCount(0)
+
+  await gotoTab(page, 'Day 2')
+  await expect(page.getByText('當日花費 160')).toBeVisible()
+})
+
+test('改日期失敗時花費回到原位並顯示錯誤', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 2, [])
+  await addExpenseViaExpensePage(page, {
+    members: ['Alice', 'Bob'],
+    title: '地鐵一日券',
+    amount: '600',
+  })
+  await gotoTab(page, '未指定花費')
+
+  // 模擬斷線：只擋改日期那一支，其他請求照常
+  await page.route('**/api/expenses/*', (route) =>
+    route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+  )
+  await page.getByLabel('「地鐵一日券」屬於哪一天').selectOption({ label: 'Day 2' })
+
+  // 樂觀更新先讓它消失，失敗後要回來——不能兩邊都不見
+  await expect(page.getByText('地鐵一日券')).toBeVisible()
+  await expect(page.getByLabel('「地鐵一日券」屬於哪一天')).toHaveValue('')
+  await expect(page.getByRole('alert')).toBeVisible()
+
+  await gotoTab(page, 'Day 2')
+  await expect(page.getByText('當日花費')).toHaveCount(0)
+})
