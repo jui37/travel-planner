@@ -94,6 +94,45 @@ export function useDeleteExpense(tripId: number) {
   })
 }
 
+/**
+ * 修改一筆花費屬於哪一天（null＝未指定）。樂觀更新。
+ *
+ * 形狀與 usePlaces.ts 的 useMovePlace 相同，五個步驟的理由寫在那裡。
+ * 值得樂觀更新的原因：選了日期之後，這筆花費要從目前的頁籤「消失」、出現在
+ * 另一個頁籤。等伺服器回應才動的話，使用者會看到選單已經換了字、
+ * 東西卻還停在原地半秒，像是沒選到。
+ */
+export function useSetExpenseDay(tripId: number) {
+  const key = ['expenses', tripId]
+  return useMutation({
+    mutationFn: ({ expenseId, dayId }: { expenseId: number; dayId: number | null }) =>
+      unwrap<Expense>(
+        api.PATCH('/api/expenses/{expense_id}', {
+          params: { path: { expense_id: expenseId } },
+          body: { day_id: dayId },
+        }),
+      ),
+
+    onMutate: async ({ expenseId, dayId }) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<Expense[]>(key)
+      queryClient.setQueryData<Expense[]>(key, (old) =>
+        old?.map((expense) => (expense.id === expenseId ? { ...expense, day_id: dayId } : expense)),
+      )
+      return { previous }
+    },
+
+    // 失敗就把整份清單換回快照——花費回到原本的位置。
+    // 錯誤訊息由 SaveErrorBanner 顯示（它讀所有失敗的 mutation）
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous)
+    },
+
+    // 不論成敗都重抓，讓伺服器有最後發言權
+    onSettled: invalidateAll(tripId),
+  })
+}
+
 export function useSettlement(tripId: number) {
   return useQuery<Settlement>({
     queryKey: ['settlement', tripId],
