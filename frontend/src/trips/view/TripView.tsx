@@ -1,6 +1,11 @@
 import { formatCents } from '../../lib/money'
 import { isSafeHttpUrl } from '../../lib/url'
+import { useSearchParams } from 'react-router'
 import { DayHeader } from '../parts/DayHeader'
+import { DayTabs, type TabItem } from '../parts/DayTabs'
+import { ExpenseRows } from '../parts/ExpenseRows'
+import { PanelHeader, TotalLabel } from '../parts/PanelHeader'
+import { resolveTab, withTab } from '../parts/tabs'
 import { ExpenseFold } from '../parts/ExpenseFold'
 import { PlaceBadge, PlaceCard } from '../parts/PlaceCard'
 import { dayTotal, groupExpenses, tripTotal } from './grouping'
@@ -13,20 +18,40 @@ import type { TripViewData } from './viewModel'
  * 旗標擋住的——旗標會漏傳，「程式碼路徑不存在」不會。分享頁能安全重用它，
  * 靠的就是這個性質，改動時請維持。
  *
- * 外觀來自 trips/parts/ 的共用元件（DayHeader、PlaceCard），編輯模式用的是
+ * useSearchParams 是「讀網址決定顯示哪個頁籤」，不是修改資料，不算在上面那條裡。
+ *
+ * 外觀來自 trips/parts/ 的共用元件（DayHeader、PlaceCard…），編輯模式用的是
  * 同一批——兩個模式的長相只有一份，不會各自漂移。那些元件同樣不碰資料。
  *
  * 版面規則：
+ * - 一天一頁，用上方的頁籤切換；目前在哪個頁籤寫在網址（見 parts/tabs.ts）
+ * - 「未指定花費」頁籤只在有這類花費時出現，「分帳」只在有任何花費時出現
  * - 每個地點是一張卡片，掛在「地點」的花費收合在卡片裡
  * - 掛在「整天」的花費排在當天所有地點之後，自己一個虛線框
  *   ——實線卡片還是虛線框，就是「屬於地點」還是「屬於一整天」的視覺差異
  * - 花費的展開／收合是畫面狀態（ExpenseFold 自己記），不是資料修改
  */
 export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => void }) {
+  const [searchParams] = useSearchParams()
   const groups = groupExpenses(data.days, data.expenses)
   // 一毛錢都沒有時完全不顯示金額與分帳——顯示一排 0 是雜訊，不是資訊
   const hasMoney = data.expenses.length > 0
   const nameOf = (id: number) => data.members.find((m) => m.id === id)?.name ?? '（已刪除）'
+
+  const hasUnassigned = groups.unassigned.length > 0
+  const tabs: TabItem[] = [
+    ...data.days.map((_, index) => ({
+      key: { kind: 'day' as const, index },
+      label: `Day ${index + 1}`,
+    })),
+    ...(hasUnassigned ? [{ key: { kind: 'unassigned' as const }, label: '未指定花費' }] : []),
+    ...(hasMoney ? [{ key: { kind: 'split' as const }, label: '分帳' }] : []),
+  ]
+  const active = resolveTab(searchParams, data.days.length, {
+    unassigned: hasUnassigned,
+    split: hasMoney,
+  })
+  const day = active.kind === 'day' ? data.days[active.index] : undefined
 
   return (
     <>
@@ -49,12 +74,18 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
         </p>
       </header>
 
-      {data.days.length === 0 && <p className="mb-8 text-ink-soft">這個行程還沒有安排任何一天。</p>}
+      <DayTabs
+        tabs={tabs}
+        active={active}
+        hrefFor={(key) => withTab(searchParams, key).toString()}
+      />
 
-      {data.days.map((day, index) => (
-        <section key={day.id} className="mb-12">
+      {active.kind === 'none' && <p className="mb-8 text-ink-soft">這個行程還沒有安排任何一天。</p>}
+
+      {active.kind === 'day' && day && (
+        <section className="mb-12">
           <DayHeader
-            dayNumber={index + 1}
+            dayNumber={active.index + 1}
             startDate={data.startDate}
             placeCount={day.places.length}
             totalCents={dayTotal(day, groups)}
@@ -111,33 +142,22 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
             />
           </div>
         </section>
-      ))}
+      )}
 
-      {groups.unassigned.length > 0 && (
+      {active.kind === 'unassigned' && (
         <section className="mb-12">
-          <h2 className="mb-3 border-b border-rule pb-2 text-xs tracking-[0.18em] text-accent uppercase">
-            未指定
-          </h2>
-          <ul>
-            {groups.unassigned.map((expense) => (
-              <li
-                key={expense.id}
-                className="flex items-baseline gap-3 border-b border-rule py-2 text-sm text-ink-soft"
-              >
-                <span className="w-6 shrink-0" />
-                <span className="min-w-0 flex-1 break-words">{expense.title}</span>
-                <span className="shrink-0 tabular-nums">{formatCents(expense.amountCents)}</span>
-              </li>
-            ))}
-          </ul>
+          <PanelHeader
+            title="未指定花費"
+            left={`${groups.unassigned.length} 筆`}
+            right={<TotalLabel label="合計" amount={formatCents(sumCents(groups.unassigned))} />}
+          />
+          <ExpenseRows items={groups.unassigned} />
         </section>
       )}
 
-      {data.expenses.length > 0 && (
+      {active.kind === 'split' && (
         <section className="mb-12">
-          <h2 className="mb-3 border-b border-rule pb-2 text-xs tracking-[0.18em] text-accent uppercase">
-            分帳
-          </h2>
+          <PanelHeader title="分帳" />
 
           {/* 三欄而不是只給淨額：看的人要能自己驗算「這個數字怎麼來的」。
               付 0 顯示「—」而不是「0」——沒付過錢跟付了零元不是同一件事 */}
@@ -202,7 +222,6 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
           )}
         </section>
       )}
-
     </>
   )
 }
