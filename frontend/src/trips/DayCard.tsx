@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
 import { useDeleteExpense, useExpenseList } from '../expenses/useExpenses'
-import { dayLabel } from '../lib/date'
 import { formatCents } from '../lib/money'
 import { Button } from '../ui/Button'
 import { useConfirm } from '../ui/useConfirm'
+import { DayHeader } from './parts/DayHeader'
 import type { Day, TripDetail } from './useTrip'
 import { useDeleteDay, useUpdateDay } from './useDays'
 import { dayTotal, groupExpenses } from './view/grouping'
@@ -52,11 +52,13 @@ export function DayCard({
 
   return (
     <section className="mb-12">
-      <div className="mb-3 flex items-baseline justify-between border-b border-rule pb-2">
-        <h2 className="text-xs tracking-[0.18em] text-accent uppercase">
-          {dayLabel(trip.start_date, dayNumber)}
-        </h2>
-        <div className="flex items-baseline gap-3">
+      <DayHeader
+        dayNumber={dayNumber}
+        startDate={trip.start_date}
+        placeCount={day.places.length}
+        totalCents={subtotalCents}
+        actions={
+          <>
           <Button
             variant="ghost"
             className="px-0 text-sm"
@@ -94,9 +96,9 @@ export function DayCard({
           >
             刪除這天
           </Button>
-        </div>
-      </div>
-
+          </>
+        }
+      >
       {/* 不設 key：綁在 day.note 上的話，每次儲存成功都會 remount，
           把使用者剛打到一半的下一輪輸入吃掉、焦點也會被踢走。
           DayCard 本身在父層已經用 day.id 當 key，換天時整塊會重建。
@@ -115,18 +117,19 @@ export function DayCard({
             lastSent.current = next
             updateDay.mutate({ dayId: day.id, note: next || null })
           }}
-          className="mb-4 min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
+          className="mt-2 min-h-11 w-full border-b border-transparent bg-transparent text-sm text-ink-soft outline-none focus:border-accent focus:text-ink"
         />
       ) : (
         <button
           type="button"
           aria-label={`為第 ${dayNumber} 天新增備註`}
           onClick={() => setNoteOpen(true)}
-          className="mb-4 block min-h-11 text-xs text-ink-soft hover:text-ink"
+          className="mt-2 block min-h-11 text-xs text-ink-soft hover:text-ink"
         >
           ＋ 備註
         </button>
       )}
+      </DayHeader>
 
       {recording && (
         <QuickExpenseForm
@@ -158,12 +161,6 @@ export function DayCard({
           </Button>
         </div>
       ))}
-
-      {subtotalCents > 0 && (
-        <p className="mt-2 text-right text-sm text-ink-soft">
-          小計 <span className="tabular-nums">{formatCents(subtotalCents)}</span>
-        </p>
-      )}
     </section>
   )
 }

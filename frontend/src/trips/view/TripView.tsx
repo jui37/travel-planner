@@ -1,6 +1,7 @@
-import { dayLabel } from '../../lib/date'
 import { formatCents } from '../../lib/money'
 import { isSafeHttpUrl } from '../../lib/url'
+import { DayHeader } from '../parts/DayHeader'
+import { PlaceBadge, PlaceCard } from '../parts/PlaceCard'
 import { dayTotal, groupExpenses, tripTotal } from './grouping'
 import type { TripViewData } from './viewModel'
 
@@ -11,11 +12,13 @@ import type { TripViewData } from './viewModel'
  * 旗標擋住的——旗標會漏傳，「程式碼路徑不存在」不會。分享頁能安全重用它，
  * 靠的就是這個性質，改動時請維持。
  *
- * 版面規則（spec §7）：
- * - 地點有序號，佔住 M6 預留的序號欄
- * - 掛在「地點」的花費在地點的內容區塊裡，自然比地點名稱再縮一層
- * - 掛在「整天」的花費序號欄留空，因此自然對齊到地點名稱那一欄
- *   ——序號欄空不空，本身就是「屬於地點」還是「屬於一整天」的視覺差異
+ * 外觀來自 trips/parts/ 的共用元件（DayHeader、PlaceCard），編輯模式用的是
+ * 同一批——兩個模式的長相只有一份，不會各自漂移。那些元件同樣不碰資料。
+ *
+ * 版面規則：
+ * - 每個地點是一張卡片，掛在「地點」的花費在卡片裡
+ * - 掛在「整天」的花費排在當天所有地點之後，沒有卡片外框
+ *   ——有沒有卡片，本身就是「屬於地點」還是「屬於一整天」的視覺差異
  */
 export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => void }) {
   const groups = groupExpenses(data.days, data.expenses)
@@ -48,43 +51,55 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
 
       {data.days.map((day, index) => (
         <section key={day.id} className="mb-12">
-          <h2 className="mb-3 border-b border-rule pb-2 text-xs tracking-[0.18em] text-accent uppercase">
-            {dayLabel(data.startDate, index + 1)}
-          </h2>
-          {day.note && <p className="mb-4 text-sm text-ink-soft">{day.note}</p>}
+          <DayHeader
+            dayNumber={index + 1}
+            startDate={data.startDate}
+            placeCount={day.places.length}
+            totalCents={dayTotal(day, groups)}
+          >
+            {day.note && <p className="mt-3 text-sm wrap-anywhere text-ink-soft">{day.note}</p>}
+          </DayHeader>
 
           <ul>
             {day.places.map((place, placeIndex) => (
-              <li key={place.id} className="flex items-start gap-3 border-b border-rule py-3">
-                <span className="w-6 shrink-0 pt-1 text-xs text-ink-faint">
-                  {String(placeIndex + 1).padStart(2, '0')}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p>{place.name}</p>
-                  {place.note && <p className="text-sm text-ink-soft">{place.note}</p>}
-                  {isSafeHttpUrl(place.gmapsUrl) && (
-                    <a
-                      href={place.gmapsUrl ?? undefined}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="text-sm text-accent underline underline-offset-4"
-                    >
-                      在 Google Maps 開啟
-                    </a>
-                  )}
-                  {(groups.byPlace.get(place.id) ?? []).map((expense) => (
-                    <p
-                      key={expense.id}
-                      className="mt-1 flex items-baseline justify-between gap-4 pl-4 text-sm text-ink-soft"
-                    >
-                      <span className="min-w-0 break-words">{expense.title}</span>
-                      <span className="shrink-0 tabular-nums">
-                        {formatCents(expense.amountCents)}
-                      </span>
+              <PlaceCard
+                key={place.id}
+                badge={<PlaceBadge>{String(placeIndex + 1).padStart(2, '0')}</PlaceBadge>}
+                title={
+                  <>
+                    {/* wrap-anywhere 而不是 break-words：這個 <p> 是 flex 容器，文字是它的
+                        flex 子項，最小寬度取決於「最長的不可斷片段」。break-words 製造的
+                        斷點不算進那個最小寬度，所以一長串沒有空白的英文或網址照樣會把
+                        卡片撐破；anywhere 的斷點才算。中文每個字都能斷，看不出差別 */}
+                    <p className="flex min-h-11 items-center font-semibold wrap-anywhere">
+                      {place.name}
                     </p>
-                  ))}
-                </div>
-              </li>
+                    {place.note && (
+                      <p className="text-sm wrap-anywhere text-ink-soft">{place.note}</p>
+                    )}
+                    {isSafeHttpUrl(place.gmapsUrl) && (
+                      <a
+                        href={place.gmapsUrl ?? undefined}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="text-sm text-accent underline underline-offset-4"
+                      >
+                        在 Google Maps 開啟
+                      </a>
+                    )}
+                  </>
+                }
+              >
+                {(groups.byPlace.get(place.id) ?? []).map((expense) => (
+                  <p
+                    key={expense.id}
+                    className="mt-1 flex items-baseline justify-between gap-4 text-sm text-ink-soft"
+                  >
+                    <span className="min-w-0 break-words">{expense.title}</span>
+                    <span className="shrink-0 tabular-nums">{formatCents(expense.amountCents)}</span>
+                  </p>
+                ))}
+              </PlaceCard>
             ))}
 
             {(groups.byDay.get(day.id) ?? []).map((expense) => (
@@ -99,12 +114,6 @@ export function TripView({ data, onEdit }: { data: TripViewData; onEdit?: () => 
               </li>
             ))}
           </ul>
-
-          {hasMoney && (
-            <p className="mt-2 text-right text-sm text-ink-soft">
-              小計 <span className="tabular-nums">{formatCents(dayTotal(day, groups))}</span>
-            </p>
-          )}
         </section>
       ))}
 

@@ -26,3 +26,7 @@ dist/
 
 # macos
 .DS_Store
+
+# 工具產生的暫存（草圖、截圖、瀏覽器紀錄）
+/.superpowers/
+/.playwright-mcp/

@@ -6,13 +6,18 @@
 
    M11 新增 danger 7.00:1（對 paper）／7.43:1（對 surface）。選 #a3241c 而不是
    標準紅 #b91c1c（6.10:1）的理由：偏暖、與 accent 同色溫，但明度與色相都足以
-   一眼看出是紅色而非另一個 accent。這是本專案第二個語意色，不要再加第三個。 */
+   一眼看出是紅色而非另一個 accent。這是本專案第二個語意色，不要再加第三個。
+
+   2026-11 新增 accent-soft：accent 的淺色調，只用來當序號圓底這類襯底，
+   不是新的語意色。accent 字放在它上面實測 4.58:1（ink 字 15.95:1）。
+   草圖原本用 #fdf1e3，但那只有 4.51:1、太貼近 4.5 的門檻，所以調淺一階。 */
 @theme {
   --color-paper: #faf8f4;
   --color-ink: #1c1917;
   --color-ink-soft: #78716c;
   --color-ink-faint: #a8a29e;
   --color-accent: #b45309;
+  --color-accent-soft: #fdf3e7;
   --color-rule: #e7e2d9;
   --color-surface: #ffffff;
   --color-danger: #a3241c;
