@@ -103,8 +103,17 @@ class TestClientIp:
         assert client_ip(req) == "10.0.0.7"
 
 
-def test_register_is_rate_limited_by_ip(client: TestClient) -> None:
+def test_register_is_rate_limited_by_ip(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """註冊端點的 409/201 是帳號枚舉 oracle，必須節流。"""
+    from app.routers.auth import register_by_ip
+
+    # 上限現在可由環境變數調整（本機跑 E2E 時 .env 會設成 1000）。
+    # 這條測的是「端點真的接上了節流器」，所以自己把上限固定住，
+    # 不讓本機的環境設定決定它過不過。預設值是不是 20 由下面
+    # TestRegisterLimitSetting 另外釘住
+    monkeypatch.setattr(register_by_ip, "limit", 20)
     for i in range(20):
         r = client.post(
             "/api/auth/register",
