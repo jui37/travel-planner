@@ -18,13 +18,28 @@ export function addDays(isoDate: string, days: number): string {
   return `${shifted.getUTCFullYear()}-${mm}-${dd}`
 }
 
-/** 第 N 天的顯示標籤。沒有起始日就只回「Day N」。 */
-export function dayLabel(startDate: string | null, position: number): string {
-  if (!startDate) return `Day ${position}`
+/**
+ * 第 N 天的標籤，拆成「Day N」與日期兩段。
+ *
+ * 拆開是為了讓 Day 大標題可以把兩段排成不同字級；需要單一字串的地方
+ * （下拉選單、選單項目）用下面的 dayLabel。
+ */
+export function dayLabelParts(
+  startDate: string | null,
+  position: number,
+): { day: string; date: string | null } {
+  const day = `Day ${position}`
+  if (!startDate) return { day, date: null }
   const iso = addDays(startDate, position - 1)
-  const [year, month, day] = iso.split('-').map(Number)
-  const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]
+  const [year, month, dayOfMonth] = iso.split('-').map(Number)
+  const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, dayOfMonth)).getUTCDay()]
   const mm = String(month).padStart(2, '0')
-  const dd = String(day).padStart(2, '0')
-  return `Day ${position} · ${mm}/${dd}（${weekday}）`
+  const dd = String(dayOfMonth).padStart(2, '0')
+  return { day, date: `${mm}/${dd}（${weekday}）` }
+}
+
+/** 第 N 天的顯示標籤（合併成一個字串）。沒有起始日就只回「Day N」。 */
+export function dayLabel(startDate: string | null, position: number): string {
+  const { day, date } = dayLabelParts(startDate, position)
+  return date ? `${day} · ${date}` : day
 }
