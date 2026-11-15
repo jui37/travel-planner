@@ -106,6 +106,28 @@
         "title": "DayPatch",
         "type": "object"
       },
+      "ExpenseDayPatch": {
+        "additionalProperties": false,
+        "description": "修改一筆花費屬於哪一天。null＝不屬於任何一天（未指定）。\n\n刻意只開放這一個欄位。金額、付款人、分攤對象的修改會牽動分帳重算，\n是另一個題目；現在要改那些只能刪掉重記。\n\nday_id **沒有預設值**：少送欄位要回 422，不能被當成「清除」。\n空的 body 靜靜把日期清掉，是最難查的那種 bug。\n\nextra=\"forbid\"：多送欄位（例如順便帶 amount_cents）也回 422。預設是靜靜忽略，\n呼叫端會拿到 200、以為金額也改了。「只開放這一個欄位」要讓呼叫端看得出來。",
+        "properties": {
+          "day_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Id"
+          }
+        },
+        "required": [
+          "day_id"
+        ],
+        "title": "ExpenseDayPatch",
+        "type": "object"
+      },
       "ExpenseIn": {
         "properties": {
           "amount_cents": {
@@ -1332,6 +1354,57 @@
           }
         },
         "summary": "Delete Expense",
+        "tags": [
+          "expenses"
+        ]
+      },
+      "patch": {
+        "description": "修改一筆「不屬於任何地點」的花費是哪一天的。\n\n分攤不重算——金額與參與者都沒變，重算只會製造出不一樣的餘數分配。",
+        "operationId": "update_expense_day_api_expenses__expense_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "expense_id",
+            "required": true,
+            "schema": {
+              "title": "Expense Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseDayPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Expense Day",
         "tags": [
           "expenses"
         ]

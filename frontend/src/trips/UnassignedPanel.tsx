@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { QuickExpenseForm } from '../expenses/QuickExpenseForm'
-import { useDeleteExpense } from '../expenses/useExpenses'
+import { useDeleteExpense, useSetExpenseDay } from '../expenses/useExpenses'
 import { formatCents } from '../lib/money'
 import { Button } from '../ui/Button'
+import { DaySelect, type DayOption } from './parts/DaySelect'
 import { ExpenseRows } from './parts/ExpenseRows'
 import { PanelHeader, TotalLabel } from './parts/PanelHeader'
 import type { ViewExpense } from './view/viewModel'
@@ -14,8 +15,18 @@ import type { ViewExpense } from './view/viewModel'
  * items 由呼叫端用 grouping.ts 算好傳進來——「哪些算未指定」的規則只有那一份，
  * 檢視模式也是用它，兩邊不可能對不上。
  */
-export function UnassignedPanel({ tripId, items }: { tripId: number; items: ViewExpense[] }) {
+export function UnassignedPanel({
+  tripId,
+  items,
+  days,
+}: {
+  tripId: number
+  items: ViewExpense[]
+  /** 可以把花費指定到哪幾天 */
+  days: DayOption[]
+}) {
   const deleteExpense = useDeleteExpense(tripId)
+  const setExpenseDay = useSetExpenseDay(tripId)
   const [recording, setRecording] = useState(false)
   const total = items.reduce((sum, item) => sum + item.amountCents, 0)
 
@@ -36,15 +47,28 @@ export function UnassignedPanel({ tripId, items }: { tripId: number; items: View
       <ExpenseRows
         items={items}
         renderItemExtra={(item) => (
-          <Button
-            variant="danger"
-            className="px-0 text-sm"
-            aria-label={`刪除花費 ${item.title}`}
-            disabled={deleteExpense.isPending}
-            onClick={() => deleteExpense.mutate(item.id)}
-          >
-            ×
-          </Button>
+          <>
+            {/* 選了某一天，這筆就會搬到那一天頁面最下方的「當日其他花費」。
+                placeId 還有值的不給選：那是「地點剛被刪、資料還沒重抓」的短暫狀態，
+                後端不允許一筆花費同時有地點與日期 */}
+            {item.placeId === null && days.length > 0 && (
+              <DaySelect
+                ariaLabel={`「${item.title}」屬於哪一天`}
+                value={null}
+                options={days}
+                onChange={(dayId) => setExpenseDay.mutate({ expenseId: item.id, dayId })}
+              />
+            )}
+            <Button
+              variant="danger"
+              className="px-0 text-sm"
+              aria-label={`刪除花費 ${item.title}`}
+              disabled={deleteExpense.isPending}
+              onClick={() => deleteExpense.mutate(item.id)}
+            >
+              ×
+            </Button>
+          </>
         )}
       />
 
