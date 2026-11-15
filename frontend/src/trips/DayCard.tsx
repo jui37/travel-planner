@@ -53,6 +53,8 @@ export function DayCard({
   const dayTotalCents = dayTotal(viewDay, groupExpenses([viewDay], toViewExpenses(expenses ?? [])))
 
   async function removeDay() {
+    // 請求回來之前這一天還在畫面上，擋掉重複的刪除（見 PlaceRow 的 removePlace）
+    if (deleteDay.isPending) return
     // 刪這天 → 裡面的地點 CASCADE 消失 → 掛在它們（與這天）上的花費
     // 被 SET NULL 變成「未指定」。金額不會消失，但會換位置，所以要先
     // 講清楚。原生 confirm() 做不到這種依資料而變的文案

@@ -11,7 +11,13 @@ test('備註是選填的：沒內容時只有一個連結', async ({ page }) => 
 
   await placeMenu(page, '祇園', '新增備註')
   await page.getByLabel('「祇園」的備註').fill('要早點去')
+  // 等存檔的回應回來再往下走。移開焦點只是「送出」請求；緊接著重新整理的話
+  // 瀏覽器會把還在路上的請求取消掉，備註就沒存到——那是測試跑太快，不是功能壞了
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().includes('/api/places/'),
+  )
   await page.getByRole('heading', { name: '京都四日' }).click() // 移開焦點觸發儲存
+  await saved
 
   // 重整之後有內容，所以直接顯示，不再需要那個連結
   await page.reload()
@@ -93,9 +99,9 @@ test('Day 標題是大字，地點是卡片', async ({ page }) => {
 })
 
 test('很長的地點名稱不會把操作擠出畫面', async ({ page }) => {
-  // 注意這條守的範圍很窄：編輯模式的名稱是 <input>，寬度本來就與內容無關，
-  // 所以它其實只確認「卡片右側的操作留在畫面內」。名稱本身會不會撐破版面，
-  // 要看下面檢視模式那一條
+  // 這條只確認「卡片右側的操作留在畫面內」。名稱本身有沒有換行、
+  // 看不看得到全名，由 menu.spec.ts 的多行輸入框那幾條守；
+  // 檢視模式會不會被撐破，看下面那一條
   await page.setViewportSize({ width: 375, height: 700 })
   await signUp(page)
   const long = '很長的名稱'.repeat(20)
@@ -109,7 +115,7 @@ test('很長的地點名稱不會把操作擠出畫面', async ({ page }) => {
 
 test('檢視模式：一長串沒有空白的名稱與備註不會撐破頁面', async ({ page }) => {
   // 中文每個字都是斷行點，測不出這個問題；沒有空白的英文、網址、代碼才會。
-  // 編輯模式的名稱是 <input>，寬度與內容無關，所以要到檢視模式才看得出來——
+  // 檢視模式的名稱是純文字，會不會撐破版面完全看 CSS 的換行規則——
   // 而檢視模式正是公開分享頁用的那個元件
   await page.setViewportSize({ width: 375, height: 700 })
   await signUp(page)

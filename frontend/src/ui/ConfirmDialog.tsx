@@ -16,7 +16,15 @@ export function ConfirmDialog({
   useEffect(() => {
     // showModal() 而不是 show()：只有 modal 模式才會給焦點囚禁、背景 inert
     // 與 ::backdrop。這三件事自己實作都很容易做錯，原生免費給
+    //
+    // 先記下「打開之前焦點在哪」。原生 <dialog> 只有在呼叫 close() 時才會把
+    // 焦點還回去；我們是直接把它從畫面上拿掉（unmount），瀏覽器不會還，
+    // 焦點就掉到 <body>——鍵盤使用者按完取消會被丟回頁首。所以自己還
+    const previous = document.activeElement as HTMLElement | null
     ref.current?.showModal()
+    return () => {
+      if (previous?.isConnected) previous.focus()
+    }
   }, [])
 
   return (

@@ -64,6 +64,9 @@ export function PlaceRow({
   }
 
   async function removePlace() {
+    // 刪除不是樂觀更新：請求回來之前卡片還在，選單還能再開一次。
+    // 第二個請求會打到已經不存在的地點而跳錯誤，所以在這裡擋掉
+    if (deletePlace.isPending) return
     // 沒有花費就直接刪，維持原本的順手。有花費才問——因為那些金額
     // 會掉進「未指定」，位置變了而使用者不會知道為什麼
     if (attached.length > 0) {
@@ -111,6 +114,10 @@ export function PlaceRow({
             maxLength={120}
             onInput={(e) => fitHeight(e.currentTarget)}
             onKeyDown={(e) => {
+              // 輸入法組字中的 Enter 是「確認選字」，不是送出。少了這行，用注音打字
+              // 每選一次字欄位就失焦、存下半截名稱。Chrome 會標 isComposing，
+              // Safari 是在組字結束後補一個 keyCode 229 的 Enter，兩種都要擋
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
               if (e.key === 'Enter') {
                 e.preventDefault()
                 e.currentTarget.blur()
