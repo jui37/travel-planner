@@ -37,6 +37,11 @@ export default defineConfig({
       command: 'uv run uvicorn app.main:app --port 8000',
       cwd: '../backend',
       url: 'http://localhost:8000/api/health',
+      // 每條測試都註冊一個新帳號，一輪會超過後端預設的每小時 20 次。
+      // 只有這裡啟動的後端放寬；正式環境的預設值不變。
+      // 注意：本機若沿用已開著的開發伺服器（reuseExistingServer），這個設定
+      // 不會生效——那個伺服器要自己帶 REGISTER_LIMIT_PER_HOUR 啟動
+      env: { REGISTER_LIMIT_PER_HOUR: '1000' },
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
