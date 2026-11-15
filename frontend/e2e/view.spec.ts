@@ -80,15 +80,15 @@ test('在地點旁邊直接記一筆，金額出現在該地點底下', async ({
   await page.getByRole('button', { name: '記一筆', exact: true }).click()
 
   // 編輯模式就要看得到金額，不必切到檢視模式。
-  // 3,200 會出現兩次——祇園底下的明細列與這天的小計。斷言 2 而不是「可見」，
-  // 因為只有明細或只有小計都算沒做完
+  // 3,200 會出現兩次——祇園底下的明細列與 Day 標題的當日花費。斷言 2 而不是「可見」，
+  // 因為只有明細或只有合計都算沒做完
   await expect(page.getByText('3,200')).toHaveCount(2)
-  await expect(page.getByText('小計 3,200')).toBeVisible()
+  await expect(page.getByText('當日花費 3,200')).toBeVisible()
 
   // 就地刪除：在行程頁記的帳，原本只能跑回記帳頁才刪得掉
   await page.getByRole('button', { name: '刪除花費 晚餐' }).click()
   await expect(page.getByRole('button', { name: '刪除花費 晚餐' })).toHaveCount(0)
-  await expect(page.getByText('小計 3,200')).toHaveCount(0)
+  await expect(page.getByText('當日花費 3,200')).toHaveCount(0)
 
   // 再記一次，讓後面的檢視模式斷言仍然成立
   await page.getByRole('button', { name: '為 祇園 記一筆' }).click()
@@ -98,12 +98,12 @@ test('在地點旁邊直接記一筆，金額出現在該地點底下', async ({
   await page.getByRole('checkbox').first().check()
   await page.getByRole('checkbox').nth(1).check()
   await page.getByRole('button', { name: '記一筆', exact: true }).click()
-  await expect(page.getByText('小計 3,200')).toBeVisible()
+  await expect(page.getByText('當日花費 3,200')).toBeVisible()
 
   await page.getByRole('button', { name: '檢視模式' }).click()
 
   // 晚餐掛在祇園底下，機票在「未指定」——兩者都算進總額
   await expect(page.getByText('共花 11,720 元')).toBeVisible()
   await expect(page.getByRole('heading', { name: '未指定' })).toBeVisible()
-  await expect(page.getByText('小計 3,200')).toBeVisible()
+  await expect(page.getByText('當日花費 3,200')).toBeVisible()
 })

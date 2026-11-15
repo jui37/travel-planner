@@ -79,3 +79,29 @@ test('確認對話框的確認鍵是紅底', async ({ page }) => {
     'rgb(163, 36, 28)',
   )
 })
+
+test('Day 標題是大字，地點是卡片', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['伏見稻荷大社'])
+
+  const heading = page.getByRole('heading', { name: 'Day 1' })
+  const size = await heading.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  expect(size).toBeGreaterThanOrEqual(28)
+
+  const card = page.locator('li', { has: page.getByLabel('地點名稱：伏見稻荷大社') })
+  expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    'rgb(255, 255, 255)',
+  )
+})
+
+test('很長的地點名稱不會把操作擠出畫面', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  await signUp(page)
+  const long = '很長的名稱'.repeat(20)
+  await createTrip(page, 1, [long])
+
+  const del = page.getByRole('button', { name: `刪除 ${long}` })
+  const box = await del.boundingBox()
+  expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+})
