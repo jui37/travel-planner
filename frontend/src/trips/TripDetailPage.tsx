@@ -19,6 +19,16 @@ export function TripDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const viewing = searchParams.get('view') === '1'
 
+  // 只動 view，其餘參數原樣保留——目前在哪一天也寫在網址裡，
+  // 切換模式不該把人丟回第 1 天
+  const setViewing = (on: boolean) =>
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (on) next.set('view', '1')
+      else next.delete('view')
+      return next
+    })
+
   const { data: members } = useMembers(tripId)
   const { data: expenses } = useExpenseList(tripId)
   const { data: settlement } = useSettlement(tripId)
@@ -45,10 +55,10 @@ export function TripDetailPage() {
     return (
       <TripView
         data={fromOwnerData(trip, members, expenses, settlement)}
-        onEdit={() => setSearchParams({})}
+        onEdit={() => setViewing(false)}
       />
     )
   }
 
-  return <TripEditor trip={trip} onView={() => setSearchParams({ view: '1' })} />
+  return <TripEditor trip={trip} onView={() => setViewing(true)} />
 }

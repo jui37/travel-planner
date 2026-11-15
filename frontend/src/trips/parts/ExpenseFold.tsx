@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { formatCents } from '../../lib/money'
+import { ExpenseRows, type ExpenseRow } from './ExpenseRows'
 
-export type FoldItem = { id: number; title: string; amountCents: number }
+export type FoldItem = ExpenseRow
 
 /**
  * 可收合的花費清單：收起來是一行「N 筆花費 · 合計」，點開才是明細。
@@ -68,18 +69,7 @@ export function ExpenseFold({
 
       {open && (
         <div className="px-3">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center gap-3 border-b border-rule py-1 text-sm last:border-b-0"
-            >
-              {/* min-w-0 ＋ wrap-anywhere：很長又沒有空白的標題要在這一格裡換行，
-                  不能把右邊的金額擠出卡片 */}
-              <span className="min-w-0 flex-1 py-2 wrap-anywhere">{item.title}</span>
-              <span className="shrink-0 tabular-nums">{formatCents(item.amountCents)}</span>
-              {renderItemExtra?.(item)}
-            </div>
-          ))}
+          <ExpenseRows items={items} renderItemExtra={renderItemExtra} />
           {footer}
         </div>
       )}

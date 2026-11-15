@@ -1,14 +1,22 @@
-import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { AddPanel } from '../ui/AddPanel'
 import { Button } from '../ui/Button'
-import { PlaceRow } from './PlaceRow'
+import { PlaceRow, type MoveTarget } from './PlaceRow'
 import type { Day } from './useTrip'
 import { useCreatePlace } from './usePlaces'
 
-export function PlaceList({ tripId, day }: { tripId: number; day: Day }) {
+export function PlaceList({
+  tripId,
+  day,
+  otherDays,
+}: {
+  tripId: number
+  day: Day
+  /** 「移到其他天」可以選的目的地，原樣傳給每個地點 */
+  otherDays: MoveTarget[]
+}) {
   const createPlace = useCreatePlace(tripId)
   const [name, setName] = useState('')
   const [gmapsUrl, setGmapsUrl] = useState('')
@@ -25,26 +33,26 @@ export function PlaceList({ tripId, day }: { tripId: number; day: Day }) {
     reset()
   }
 
-  // 空的一天沒有任何 item 可以碰撞，必須自己當一個可放置區，否則永遠拖不進去
-  const { setNodeRef } = useDroppable({
-    id: `day-${day.id}`,
-    data: { type: 'day', dayId: day.id },
-  })
-
   const urlRejected = createPlace.error instanceof ApiError && createPlace.error.status === 422
 
   return (
     <>
       <SortableContext items={day.places.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-        <ul
-          ref={setNodeRef}
-          className={day.places.length === 0 ? 'min-h-16 border-b border-rule' : ''}
-        >
+        <ul>
           {day.places.length === 0 && (
-            <li className="py-5 text-sm text-ink-faint">把地點拖來這裡，或用下面的表單新增</li>
+            <li className="py-5 text-sm text-ink-soft">
+              這一天還沒有地點，用下面的「＋ 新增地點」加入。
+            </li>
           )}
           {day.places.map((place, index) => (
-            <PlaceRow key={place.id} tripId={tripId} dayId={day.id} place={place} index={index} />
+            <PlaceRow
+              key={place.id}
+              tripId={tripId}
+              dayId={day.id}
+              place={place}
+              index={index}
+              otherDays={otherDays}
+            />
           ))}
         </ul>
       </SortableContext>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addExpenseViaExpensePage, createTrip, signUp } from './helpers'
+import { addExpenseViaExpensePage, createTrip, gotoTab, signUp } from './helpers'
 
 /**
  * 390px 下不可以出現水平捲動。
@@ -52,4 +52,27 @@ test('每一頁在窄螢幕下都不會水平溢出', async ({ page, browser }) 
   await guestPage.goto(url)
   await expectNoHorizontalOverflow(guestPage, '分享頁')
   await guest.close()
+})
+
+test('十五天的行程：頁籤列自己捲動，整頁不出現橫向捲軸', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 15, [])
+  await expectNoHorizontalOverflow(page, '十五天的編輯頁')
+
+  // 「＋」不能跟著頁籤一起被捲到畫面外：天數一多它就在一千多 px 之外，
+  // 而手機的捲軸平常是隱藏的，使用者不會知道要往右捲才找得到新增一天
+  await expect(page.getByRole('button', { name: '新增一天', exact: true })).toBeInViewport({
+    ratio: 1,
+  })
+
+  // 直接用網址到最後一天：目前的頁籤要自己捲進可見範圍
+  await page.goto(page.url().split('?')[0] + '?day=15')
+  const tabs = page.getByRole('navigation', { name: '行程分頁' })
+  await expect(tabs.getByRole('link', { name: 'Day 15', exact: true })).toBeInViewport()
+  await expectNoHorizontalOverflow(page, '十五天的編輯頁（第 15 天）')
+
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await expect(tabs.getByRole('link', { name: 'Day 15', exact: true })).toBeInViewport()
+  await expectNoHorizontalOverflow(page, '十五天的檢視模式')
+  await gotoTab(page, 'Day 14')
 })

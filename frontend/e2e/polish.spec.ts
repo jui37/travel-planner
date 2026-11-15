@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { addExpenseViaExpensePage, createTrip, placeMenu, recordOnPlace, signUp } from './helpers'
+import {
+  addExpenseViaExpensePage,
+  createTrip,
+  gotoTab,
+  placeMenu,
+  recordOnPlace,
+  signUp,
+} from './helpers'
 
 test('備註是選填的：沒內容時只有一個連結', async ({ page }) => {
   await signUp(page)
@@ -28,18 +35,17 @@ test('備註是選填的：沒內容時只有一個連結', async ({ page }) => 
   await expect(page.getByRole('menuitem', { name: '新增備註' })).toHaveCount(0)
 })
 
-test('記帳頁的兩個表單預設都是收合的', async ({ page }) => {
+test('分帳頁籤的兩個表單預設都是收合的', async ({ page }) => {
   await signUp(page)
   await createTrip(page, 1, ['祇園'])
-  await page.getByRole('link', { name: '記帳分帳 →' }).click()
-  await expect(page.getByRole('heading', { name: '記帳分帳' })).toBeVisible()
+  await gotoTab(page, '分帳')
 
   // 收合時輸入框根本不存在，不是被藏起來
   await expect(page.getByLabel('新增成員名稱')).toHaveCount(0)
   await page.getByRole('button', { name: '＋ 新增成員' }).click()
   await expect(page.getByLabel('新增成員名稱')).toBeVisible()
 
-  // 花費區塊要先有成員才會出現——沒有成員時 ExpensePage 顯示的是空狀態，
+  // 花費區塊要先有成員才會出現——沒有成員時 SplitPanel 顯示的是空狀態，
   // 整個 ExpenseSection 根本不 render
   await page.getByLabel('新增成員名稱').fill('Alice')
   await page.getByRole('button', { name: '新增', exact: true }).click()
@@ -166,4 +172,133 @@ test('很長的花費標題不會把金額擠出畫面（編輯與檢視）', as
   await page.getByRole('button', { name: /1 筆花費/ }).click()
   await expect(page.getByText(long)).toBeVisible()
   expect(await width()).toBeLessThanOrEqual(375)
+})
+
+test('切換編輯／檢視模式時留在同一天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 2, ['祇園'])
+  await gotoTab(page, 'Day 2')
+
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await expect(page).toHaveURL(/view=1/)
+  await expect(page).toHaveURL(/day=2/)
+  await expect(page.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+
+  await page.getByRole('button', { name: '編輯' }).click()
+  await expect(page).toHaveURL(/day=2/)
+  await expect(page).not.toHaveURL(/view=1/)
+  await expect(page.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+})
+
+test('刪掉目前所在的最後一天，落在新的最後一天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 3, [])
+  await gotoTab(page, 'Day 3')
+
+  await page.getByRole('button', { name: '第 3 天的操作' }).click()
+  await page.getByRole('menuitem', { name: '刪除這天' }).click()
+  await page.getByRole('button', { name: '確定刪除' }).click()
+
+  const tabs = page.getByRole('navigation', { name: '行程分頁' })
+  await expect(tabs.getByRole('link', { name: 'Day 3', exact: true })).toHaveCount(0)
+  await expect(tabs.getByRole('link', { name: 'Day 2', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(page.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+})
+
+test('刪掉中間的一天，原本的下一天遞補', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 3, [])
+  await gotoTab(page, 'Day 3')
+  await page.getByRole('button', { name: '＋ 新增地點' }).click()
+  await page.getByLabel('新增地點名稱').fill('原本在第三天')
+  await page.getByRole('button', { name: '新增', exact: true }).click()
+  await expect(page.getByLabel('地點名稱：原本在第三天')).toBeVisible()
+
+  await gotoTab(page, 'Day 2')
+  await page.getByRole('button', { name: '第 2 天的操作' }).click()
+  await page.getByRole('menuitem', { name: '刪除這天' }).click()
+  await page.getByRole('button', { name: '確定刪除' }).click()
+
+  // 還是停在第 2 個位置，內容是原本的第三天
+  await expect(page.getByLabel('地點名稱：原本在第三天')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+})
+
+test('刪掉唯一的一天，顯示空狀態而不是白畫面', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, [])
+
+  await page.getByRole('button', { name: '第 1 天的操作' }).click()
+  await page.getByRole('menuitem', { name: '刪除這天' }).click()
+  await page.getByRole('button', { name: '確定刪除' }).click()
+
+  await expect(page.getByText('還沒有安排任何一天')).toBeVisible()
+  await expect(page.getByRole('button', { name: '新增一天', exact: true })).toBeVisible()
+})
+
+test('壞掉的網址參數會回到第 1 天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 2, ['祇園'])
+  const base = page.url().split('?')[0]
+
+  for (const query of ['?day=99', '?day=abc', '?tab=nope', '?day=0']) {
+    await page.goto(base + query)
+    await expect(page.getByRole('heading', { name: 'Day 1' })).toBeVisible()
+    await expect(page.getByLabel('地點名稱：祇園')).toBeVisible()
+  }
+})
+
+test('切換模式時也保留「分帳」頁籤；檢視模式沒有的頁籤則退回第 1 天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 1, ['祇園'])
+
+  // 還沒有任何花費：編輯模式有「未指定花費」頁籤（那是新增的入口），檢視模式沒有
+  await gotoTab(page, '未指定花費')
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await expect(page.getByRole('heading', { name: 'Day 1' })).toBeVisible()
+  await page.getByRole('button', { name: '編輯' }).click()
+
+  await addExpenseViaExpensePage(page, { members: ['Alice', 'Bob'], title: '晚餐', amount: '600' })
+  await gotoTab(page, '分帳')
+  await page.getByRole('button', { name: '檢視模式' }).click()
+  await expect(page).toHaveURL(/tab=split/)
+  await expect(page.getByText('Bob → Alice')).toBeVisible()
+  await page.getByRole('button', { name: '編輯' }).click()
+  await expect(page).toHaveURL(/tab=split/)
+  await expect(page.getByRole('heading', { name: '分帳' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '＋ 新增成員' })).toBeVisible()
+})
+
+test('瀏覽器的上一頁會回到上一個頁籤', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 3, [])
+  await gotoTab(page, 'Day 2')
+  await gotoTab(page, 'Day 3')
+
+  const tabs = page.getByRole('navigation', { name: '行程分頁' })
+  await page.goBack()
+  await expect(tabs.getByRole('link', { name: 'Day 2', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+})
+
+test('刪除一天不會在歷史紀錄留下已經不存在的那一天', async ({ page }) => {
+  await signUp(page)
+  await createTrip(page, 3, [])
+  await gotoTab(page, 'Day 2')
+  await gotoTab(page, 'Day 3')
+
+  await page.getByRole('button', { name: '第 3 天的操作' }).click()
+  await page.getByRole('menuitem', { name: '刪除這天' }).click()
+  await page.getByRole('button', { name: '確定刪除' }).click()
+  await expect(page).toHaveURL(/day=2/)
+
+  // 上一頁應該回到刪除之前的上一個頁籤（Day 2），而不是回到已經被刪掉的 ?day=3
+  await page.goBack()
+  await expect(page).not.toHaveURL(/day=3/)
+  await expect(page.getByRole('heading', { name: 'Day 2' })).toBeVisible()
 })
