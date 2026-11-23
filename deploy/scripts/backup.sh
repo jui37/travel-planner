@@ -17,12 +17,26 @@ set +a
 databases=${BACKUP_DATABASES:-travel}
 local_dir=${BACKUP_LOCAL_DIR:-/var/backups/juilabs}
 
+# rclone 用固定版本的官方 image，不用 apt 裝的：Ubuntu 24.04 的 v1.60.1 對 R2 每個檔案的
+# 第一次上傳都回 501，靠重試才成功（2026-11-16 對照實驗：同檔案同設定只換版本，新版直接成功）。
+# 版本寫在這裡，重建機器拿到的是同一版；要升級就改這一行。
+rclone_image=rclone/rclone:1.76.0
+# R2 設定是上面 source 進來的 RCLONE_* 變數。-e 只給名字，docker 從目前環境取值，
+# 金鑰不會出現在指令列（ps 看得到指令列）。變數名刻意用小寫，免得自己也被當成 RCLONE_ 設定。
+rclone_env=()
+for v in $(compgen -v RCLONE_); do rclone_env+=(-e "$v"); done
+# --config ""：設定全部來自環境變數、不找設定檔（也就不會每次印「Config file not found」）
+upload() { # upload <本機檔> → $BACKUP_REMOTE/<db>/<檔名>
+  docker run --rm "${rclone_env[@]}" -v "$local_dir":/data:ro "$rclone_image" --config "" \
+    copyto "/data/$(basename "$1")" "$BACKUP_REMOTE/$db/$(basename "$1")"
+}
+
 log() { echo "$(date -u +%FT%TZ) $*"; }
 
 this_round=()
 on_error() {
   rm -f "${this_round[@]}"
-  log "備份失敗：已刪掉這一輪的本機檔，沒有上傳"
+  log "備份失敗：已刪掉這一輪的本機檔。遠端若只有這一輪的 .counts.tsv、沒有 .dump.age，那組不完整，忽略即可"
 }
 trap on_error ERR
 
@@ -38,8 +52,10 @@ for db in $databases; do
   docker compose exec -T db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -qtA -F $'\t' \
     -f - < scripts/table-counts.sql > "$counts"
 
-  rclone copyto "$dump" "$BACKUP_REMOTE/$db/$(basename "$dump")"
-  rclone copyto "$counts" "$BACKUP_REMOTE/$db/$(basename "$counts")"
+  # 先傳列數、再傳 dump：中途失敗時遠端最多多一個孤兒列數檔，
+  # 不會出現「最新的 dump 沒有列數可以比對」——遠端每個 dump 都有對應的列數
+  upload "$counts"
+  upload "$dump"
   log "$db 已備份：$(basename "$dump")（$(wc -c < "$dump" | tr -d ' ') bytes）"
 done
 
