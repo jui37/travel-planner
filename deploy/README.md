@@ -48,6 +48,7 @@ AWS Backup：每天對整台 EC2 建一個復原點（AMI＋EBS 快照），保�
    pbpaste | sed 's/^/Authorization: token /' | curl -sI -H @- https://api.github.com/user | grep -i x-oauth-scopes   # 應該只有 read:packages
    echo -n | pbcopy
    ```
+6. Cloudflare → `juilabs.dev` → Security → Settings → **Bot fight mode 關閉**。免費方案的 Bot Fight Mode 對整個網域生效、**不能用規則對單一網址開例外**，會把 CI 的 `verify-deploy`（GitHub runner＝Azure 機房 IP＋curl）擋成 403。關掉之後仍有：安全群組只收 Cloudflare、Cloudflare 的 DDoS 防護（跟 Bot Fight Mode 無關）、後端對登入／註冊的節流。
 
 ### 2.2 開機器
 
@@ -208,6 +209,13 @@ Postgres 換主版本（例如 17 → 18）不能這樣做，資料目錄不相�
 - **還原演練**（11/23，Mac）：用最新的排程備份 `travel-20261122T180021Z`，從 Cloudflare 網頁下載，私鑰用 `<(pbpaste)` 交給 `restore-check.sh`（不寫到硬碟）→ exit 0，9 張表列數全部一致。
 - 從 Cloudflare 網頁下載的檔名會多一段 `travel_`（物件路徑的 `/` 換成 `_`），腳本因此把資料庫名推成 `travel_travel`——只影響暫存庫名稱與訊息，比對不受影響。
 
+### 2026-11-23 端到端驗收（合併 PR #41）
+
+- 合併後約 5 分鐘線上換成新的 commit，全程沒有人碰伺服器。伺服器紀錄（UTC）：10:15:23 拉到新 image → 10:15:30 先單獨跑 migration → 10:15:35 舊後端停掉 → 10:15:40 新後端啟動。從外面看，10:15:41 Cloudflare 回過一次 502，10:15:57 就是新版本：**每次部署約中斷 5～20 秒**（設計上接受）。
+- `verify-deploy` 第一次是紅的：40 次輪詢全是 HTTP 403，Cloudflare 的事件紀錄寫 Bot fight mode／Managed Challenge（來源 AS8075 Microsoft、curl）。關掉 Bot Fight Mode（2.1 第 6 步）後 Re-run failed jobs，幾秒內變綠。
+- 已知的小問題：`up -d` 會把 `travel-migrate` 重建並再啟動一次，**migration 每次部署跑兩次**（第二次沒有新的 migration 可跑），後端要等它結束，多約 3 秒中斷。不能直接把它從 `up -d` 拿掉——`pull.sh` 靠「容器的 image 跟 tag 不同」判斷有沒有新版本，不重建的話每 2 分鐘都會被當成有新版本。
+- 伺服器上照第 3 節 `git pull` 拿到新腳本；`RCLONE_RETRIES=1 scripts/backup.sh` 只試一次就上傳成功（新版 rclone image），之後 `sudo apt remove -y rclone`。
+
 ## 8. 成本與到期日
 
 | 項目 | 內容 |
@@ -228,5 +236,5 @@ Postgres 換主版本（例如 17 → 18）不能這樣做，資料目錄不相�
 | `Error opening terminal: xterm-ghostty`、systemctl 說 terminal is not fully functional | Ghostty 的終端機型號，Ubuntu 24.04 不認得 | 每次登入後 `export TERM=xterm-256color` |
 | `pull.sh` 拉取失敗、`denied` | PAT 過期，或勾錯權限 | 照 2.1 第 5 步用 API 查 `x-oauth-scopes`。`docker login` 成功不代表權限對 |
 | 備份 `403 AccessDenied` | bucket 名字不對（R2 對不存在的 bucket 也回 403），或權杖的 IP 限制不含這台 | 對照 `.env` 的 `BACKUP_REMOTE` 與 R2 上的 bucket 名稱；確認權杖的 IP 限制是這台的 EIP |
-| CI 的 `verify-deploy` 紅：10 分鐘內線上沒換版 | 拉取失敗、migration 失敗，或新後端起不來 | 伺服器上 `journalctl -u juilabs-pull --since -30min`、`docker compose ps -a`。錯誤訊息裡的「最後一次 HTTP／version」也是線索：version 還是舊的＝伺服器沒換；HTTP 403 而服務本身正常的話，可能是 Cloudflare 擋了 GitHub 的機器 |
+| CI 的 `verify-deploy` 紅：10 分鐘內線上沒換版 | 拉取失敗、migration 失敗，或新後端起不來 | 伺服器上 `journalctl -u juilabs-pull --since -30min`、`docker compose ps -a`。錯誤訊息裡的「最後一次 HTTP／version」也是線索：version 還是舊的＝伺服器沒換；HTTP 403 而服務本身正常＝Cloudflare 擋了 GitHub 的機器——到 Security → Analytics 看事件的 Service 欄，是 Bot fight mode 就照 2.1 第 6 步關掉，再按 Re-run failed jobs |
 | 重建 EC2 之後 AWS Backup 沒有新任務 | 資源指派綁的是舊的執行個體 ID | 照 2.5 第 4 步改 |
