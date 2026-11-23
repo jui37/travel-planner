@@ -9,8 +9,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     docs_enabled: bool = True
     # 前面有幾層可信代理，決定從 X-Forwarded-For 的哪一格取客戶端 IP。
-    # 預設 1（Cloud Run）。本機沒有 X-Forwarded-For 標頭，會自動退回連線來源，
-    # 所以預設 1 在兩種環境都正確。詳見 app/ratelimit.py 的 client_ip()。
+    # 預設 1：前面只有一層代理時正確；本機沒有 X-Forwarded-For 標頭，會自動退回連線來源。
+    # 正式環境是 Cloudflare → Caddy 兩層，在 deploy/.env.travel 設 2（2026-11-16 實測）。
+    # 詳見 app/ratelimit.py 的 client_ip()。
     trusted_proxy_hops: int = 1
     # 每個 IP 每小時可以打幾次註冊端點。正式環境不要動它——註冊的 409/201 是
     # 帳號枚舉 oracle，這個上限是它無法被大規模利用的原因。

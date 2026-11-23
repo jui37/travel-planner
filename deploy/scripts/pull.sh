@@ -21,7 +21,10 @@ app_services=()
 while IFS= read -r s; do app_services+=("$s"); done < <(docker compose config --services | grep -E -- '-(api|migrate)$')
 
 if [[ "${PULL_SKIP:-0}" != 1 ]]; then
-  if ! docker compose pull --quiet "${app_services[@]}"; then
+  # 成功時不印任何東西：每 2 分鐘一次，Compose v5 不理 --quiet，每次都會印「Image … Pulled」塞滿日誌。
+  # 輸出先收起來，失敗時才印出來（PAT 過期、權限不對的訊息都在裡面）。
+  if ! pull_output=$(docker compose pull "${app_services[@]}" 2>&1); then
+    echo "$pull_output"
     log "拉取失敗，維持現狀（沒有動任何容器）"
     exit 1
   fi

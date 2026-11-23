@@ -122,6 +122,8 @@ jobs:
     needs: [backend, frontend, contract, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
+    # 卡住時不要燒到預設的 6 小時（private repo 的 Actions 分鐘數有限）
+    timeout-minutes: 30
     # 一次只跑一個、不取消：兩個合併靠很近時，舊的那次先推完，新的才接著推
     concurrency:
       group: image-main
@@ -163,3 +165,61 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/jui37/travel-planner
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # 合併後確認「線上真的換成這次的版本」：伺服器每 2 分鐘自己來拉 :main（CI 推不進去，只能等），
+  # 這裡輪詢公開的 /api/health，直到回報的 version 等於這次的 commit sha。
+  # 正常 2–4 分鐘內會對上；10 分鐘還沒對上＝部署失敗（拉取失敗、migration 失敗、後端起不來…），
+  # 要到伺服器上看 journalctl -u juilabs-pull。這個 job 只偵測、不會退版。
+  verify-deploy:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: 等線上的 version 變成這次的 commit
+        # 明寫 shell: bash 才會加上 pipefail；沒寫的話 Actions 用的是 bash -e（管線失敗看不出來）
+        shell: bash
+        env:
+          HEALTH_URL: https://travel-api.juilabs.dev/api/health
+        run: |
+          # 查 main 最新的 commit。查不到（GitHub 暫時出錯）時回傳失敗，而不是印空字串——
+          # 空字串跟這次的 sha 不相等，會被當成「已被取代」而直接綠燈，部署壞了也看不出來。
+          main_head() {
+            local out
+            out=$(git ls-remote --exit-code origin refs/heads/main) || return 1
+            out=${out%%[[:space:]]*}
+            [[ $out =~ ^[0-9a-f]{40}$ ]] || return 1
+            echo "$out"
+          }
+
+          # 跟 image job 同一個判斷：不是 main 最新的 commit，就不會更新 :main，伺服器也不會換成它。
+          # 查不到的話當成「還不知道」，照常往下等。
+          if head=$(main_head) && [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::${GITHUB_SHA} 已不是 main 的最新 commit，不驗證線上版本"
+            exit 0
+          fi
+
+          deadline=$((SECONDS + 600))
+          while :; do
+            rm -f health.json
+            code=$(curl -s -o health.json -w '%{http_code}' --max-time 10 "$HEALTH_URL" || true)
+            version=$(jq -r '.version // empty' health.json 2>/dev/null || true)
+            if [ "$version" = "$GITHUB_SHA" ]; then
+              echo "線上已是這次的版本：$version"
+              exit 0
+            fi
+            # 等的期間又有新的合併：線上會直接跳到更新的版本，這次的 sha 永遠等不到，交給下一次的 verify-deploy
+            if head=$(main_head) && [ "$head" != "$GITHUB_SHA" ]; then
+              echo "::notice::等待期間有更新的 commit 合併進 main，改由那一次驗證"
+              exit 0
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::10 分鐘內線上沒有換成 ${GITHUB_SHA}。最後一次：HTTP ${code:-000}、version=${version:-（讀不到）}"
+              exit 1
+            fi
+            echo "還沒換好（HTTP ${code:-000}、version=${version:-（讀不到）}），15 秒後再看"
+            sleep 15
+          done
