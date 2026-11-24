@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import get_owned_trip
 from app.models import Day, Expense, Place, Trip, TripMember
-from app.ratelimit import SlidingWindowLimiter, client_ip
+from app.ratelimit import SlidingWindowLimiter, rate_limit_key
 from app.reads import settlement_for, splits_by_expense
 from app.schemas import SharedTripOut, ShareOut
 
@@ -61,10 +61,10 @@ def read_shared_trip(
     db: Session = Depends(get_db),
 ) -> dict:
     """公開唯讀。查不到與已撤銷回應完全相同（不可區分）。"""
-    ip = client_ip(request)
-    if public_reads.is_blocked(ip):
+    ip_key = rate_limit_key(request)
+    if public_reads.is_blocked(ip_key):
         raise HTTPException(status_code=429, detail="Too many requests")
-    public_reads.record(ip)
+    public_reads.record(ip_key)
 
     # 被任何中間層快取住的話，撤銷之後那份快取仍然可讀
     response.headers["Cache-Control"] = "no-store"

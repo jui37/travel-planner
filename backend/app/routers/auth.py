@@ -9,7 +9,7 @@ from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import User, UserSession
-from app.ratelimit import SlidingWindowLimiter, client_ip
+from app.ratelimit import SlidingWindowLimiter, rate_limit_key
 from app.schemas import LoginIn, RegisterIn, UserOut
 from app.security import hash_password, verify_password
 
@@ -41,10 +41,10 @@ _DUMMY_HASH = hash_password(secrets.token_urlsafe(32))
 
 @router.post("/register", status_code=201, response_model=UserOut)
 def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)) -> User:
-    ip = client_ip(request)
-    if register_by_ip.is_blocked(ip):
+    ip_key = rate_limit_key(request)
+    if register_by_ip.is_blocked(ip_key):
         raise HTTPException(status_code=429, detail="Too many attempts")
-    register_by_ip.record(ip)
+    register_by_ip.record(ip_key)
 
     if db.scalar(select(User).where(User.email == data.email)):
         raise HTTPException(status_code=409, detail="Email already registered")
@@ -63,8 +63,8 @@ def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)) 
 def login(
     data: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)
 ) -> User:
-    ip = client_ip(request)
-    if login_by_email.is_blocked(data.email) or login_by_ip.is_blocked(ip):
+    ip_key = rate_limit_key(request)
+    if login_by_email.is_blocked(data.email) or login_by_ip.is_blocked(ip_key):
         raise HTTPException(status_code=429, detail="Too many failed attempts")
 
     user = db.scalar(select(User).where(User.email == data.email))
@@ -78,7 +78,7 @@ def login(
 
     if not authenticated:
         login_by_email.record(data.email)
-        login_by_ip.record(ip)
+        login_by_ip.record(ip_key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     assert user is not None  # authenticated 為真時 user 必定存在

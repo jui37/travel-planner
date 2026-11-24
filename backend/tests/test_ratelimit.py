@@ -1,10 +1,11 @@
 import time
+from pathlib import Path
 
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from app.ratelimit import SlidingWindowLimiter, client_ip
+from app.ratelimit import SlidingWindowLimiter, client_ip, ip_bucket
 
 
 def _request(headers: dict[str, str], peer: str = "10.0.0.1") -> Request:
@@ -165,3 +166,87 @@ class TestRegisterLimitSetting:
 
         assert register_by_ip.limit == settings.register_limit_per_hour
         assert register_by_ip.window_seconds == 3600.0
+
+
+class TestIpBucket:
+    """IPv6 以 /64 為一桶：攻擊者通常握有整段 /64，換位址不該換到新桶子。"""
+
+    def test_ipv4_is_unchanged(self) -> None:
+        assert ip_bucket("203.0.113.9") == "203.0.113.9"
+
+    def test_same_ipv6_64_shares_a_bucket(self) -> None:
+        assert ip_bucket("2001:db8:0:1::5") == "2001:db8:0:1::/64"
+        assert ip_bucket("2001:db8:0:1:ffff:ffff:ffff:ffff") == "2001:db8:0:1::/64"
+
+    def test_different_ipv6_64_are_separate(self) -> None:
+        assert ip_bucket("2001:db8:0:1::5") != ip_bucket("2001:db8:0:2::5")
+
+    def test_ipv6_spelling_is_normalized(self) -> None:
+        assert ip_bucket("2001:DB8:0000:0001::5") == "2001:db8:0:1::/64"
+
+    def test_ipv4_mapped_ipv6_becomes_ipv4(self) -> None:
+        """直接取 /64 會變成 ::/64——所有這類 IPv4 用戶擠進同一個桶子。"""
+        assert ip_bucket("::ffff:203.0.113.9") == "203.0.113.9"
+        assert ip_bucket("::ffff:203.0.113.9") != ip_bucket("::ffff:198.51.100.7")
+
+    @pytest.mark.parametrize("value", ["testclient", "unknown", ""])
+    def test_unparseable_is_unchanged(self, value: str) -> None:
+        assert ip_bucket(value) == value
+
+
+def _same_64(i: int) -> dict[str, str]:
+    """第 i 個請求的來源：同一段 2001:db8:0:1::/64 裡、每次都不一樣的位址。"""
+    return {"x-forwarded-for": f"2001:db8:0:1::{i + 1:x}"}
+
+
+class TestIpv6RotationIsRateLimited:
+    """攻擊者每次換一個自己 /64 內的位址。三個做 IP 節流的端點都要擋得住。"""
+
+    @pytest.fixture(autouse=True)
+    def _behind_one_proxy(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app import ratelimit
+
+        monkeypatch.setattr(ratelimit.settings, "trusted_proxy_hops", 1)
+
+    def test_login(self, client: TestClient) -> None:
+        def login(i: int, headers: dict[str, str]) -> int:
+            body = {"email": f"victim{i}@example.com", "password": "guess123"}
+            return client.post("/api/auth/login", json=body, headers=headers).status_code
+
+        codes = [login(i, _same_64(i)) for i in range(51)]
+        assert codes == [401] * 50 + [429]
+        # 隔壁那段 /64 是另一個用戶，不能被連坐
+        assert login(51, {"x-forwarded-for": "2001:db8:0:2::1"}) == 401
+
+    def test_register(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.routers.auth import register_by_ip
+
+        monkeypatch.setattr(register_by_ip, "limit", 3)
+        codes = [
+            client.post(
+                "/api/auth/register",
+                json={"email": f"u{i}@example.com", "password": "pw12345678", "display_name": "U"},
+                headers=_same_64(i),
+            ).status_code
+            for i in range(4)
+        ]
+        assert codes == [201, 201, 201, 429]
+
+    def test_shared_read(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.routers.share import public_reads
+
+        monkeypatch.setattr(public_reads, "limit", 3)
+        # 節流在查資料庫之前，所以不存在的 slug 也會被計數
+        codes = [
+            client.get("/api/shared/no-such-slug", headers=_same_64(i)).status_code
+            for i in range(4)
+        ]
+        assert codes == [404, 404, 404, 429]
+
+
+def test_routers_do_not_key_on_raw_client_ip() -> None:
+    """client_ip() 給的是完整位址，拿來當節流 key 在 IPv6 下可被繞過。
+    端點要用 rate_limit_key()——這條擋住之後新增端點時照抄到舊寫法。"""
+    routers = Path(__file__).parents[1] / "app" / "routers"
+    offenders = [f.name for f in routers.glob("*.py") if "client_ip" in f.read_text()]
+    assert offenders == []
