@@ -133,7 +133,7 @@ jobs:
     needs: [backend, frontend, contract, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
-    # 卡住時不要燒到預設的 6 小時（private repo 的 Actions 分鐘數有限）
+    # 卡住時不要等到預設的 6 小時：image-main 一次只跑一個，卡住的 job 會擋住之後每一次部署
     timeout-minutes: 30
     # 一次只跑一個、不取消：兩個合併靠很近時，舊的那次先推完，新的才接著推
     concurrency:

@@ -1,0 +1,31 @@
+# Dependabot version updates：定期檢查 CI 用的 GitHub Actions 有沒有新版本，有就開 PR。
+#
+# 為什麼需要：ci.yml 的 action 都釘在 commit SHA（PR #45），而 Dependabot alerts
+# 只對寫版本號的 action 示警，釘 SHA 的不會。version updates 看得懂「SHA＋版本註解」，
+# 會把 SHA 和註解一起改掉。
+#
+# 只管 github-actions：npm、uv 的漏洞已經有 Dependabot alerts 會通知，
+# 平常的版本升級由我們自己決定時機。
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    # "/" 會掃 .github/workflows/ 底下所有 workflow
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Taipei"
+    # 新版發布滿 7 天才提（預設是 3 天）：剛發布的版本如果有問題被撤回，通常這幾天內就會發現
+    cooldown:
+      default-days: 7
+    # minor、patch 併成一個 PR；major 各自一個 PR。
+    # major 可能有不相容的改動，而 docker 那幾個 action 只在 main 上跑（PR 的 CI 驗不到），
+    # 分開才能各自審、出問題時各自退回。
+    groups:
+      github-actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      # Conventional Commits：PR 標題會是「ci: ...」
+      prefix: "ci"
